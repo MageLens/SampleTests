@@ -13,7 +13,7 @@ The specs describe the journeys. Runner-specific support files own locators and 
 
 ## Run with native runners
 
-Use a disposable Magento or Mage-OS installation with Magefan Blog enabled, PHP and n98-magerun2. Install Node dependencies with `npm ci`. From the SampleTests checkout, prepare the data and run either suite with Chrome for Testing.
+Use a disposable Magento or Mage-OS installation with Magefan Blog enabled, PHP and n98-magerun2. Set the connection details and the path to Chrome for Testing.
 
 ```sh
 export MAGENTO_BASE_URL=https://shop.test
@@ -21,15 +21,30 @@ export MAGENTO_ROOT=/path/to/magento
 export MAGENTO_DB_HOST=localhost
 export MAGENTO_ADMIN_USER=application
 export CHROME_FOR_TESTING=/path/to/chrome
+```
+
+Run Playwright from its project:
+
+```sh
+cd Test/Playwright
+npm ci
 npm run fixtures
-npm run test:playwright
-npm run test:cypress -- --browser "$CHROME_FOR_TESTING"
+npm test
+```
+
+Or run Cypress from its project:
+
+```sh
+cd Test/Cypress
+npm ci
+npm run fixtures
+npm test -- --browser "$CHROME_FOR_TESTING"
 ```
 
 Use the database host configured in the disposable shop and an Admin account authorized to save blog posts and categories. Set `MAGENTO_MAGERUN` if the PHAR is outside `bin/n98-magerun2.phar`. Set `MAGENTO_PHP` to select a PHP executable and `MAGENTO_CA_FILE` to trust a local CA for the setup requests. Set `MAGENTO_HTTP_HOST` if the seeder needs a local address override for the storefront hostname. `SAMPLE_IGNORE_HTTPS_ERRORS=1` allows Playwright to visit a self-signed local storefront. Both suites read `coverage/project-fixtures.json` by default. Override the location with `SAMPLE_FIXTURES_FILE`.
 
 ## Collect coverage with MageLens
 
-MageLens installs the selected variant and attaches its collectors. See its [browser fixture setup instructions](https://github.com/MageLens/MageLens/blob/main/compose/docs/coverage.md#prepare-browser-fixtures) for running the same seeder against a MageLens shop before coverage.
+MageLens installs the selected variant and attaches its collectors. See its [browser fixture setup instructions](https://github.com/MageLens/MageLens/blob/main/compose/docs/coverage.md#prepare-browser-fixtures) for running that variant’s seeder against a MageLens shop before coverage.
 
 Follow the [contributor instructions](AGENTS.md) when changing fixture setup.

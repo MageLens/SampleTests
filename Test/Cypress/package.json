@@ -1,0 +1,11 @@
+{
+  "name": "magelens-cypress-samples",
+  "private": true,
+  "scripts": {
+    "fixtures": "node fixtures.cjs --write",
+    "test": "cypress run"
+  },
+  "devDependencies": {
+    "cypress": "16.4.0"
+  }
+}

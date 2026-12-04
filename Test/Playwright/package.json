@@ -1,0 +1,11 @@
+{
+  "name": "magelens-playwright-samples",
+  "private": true,
+  "scripts": {
+    "fixtures": "node fixtures.cjs --write",
+    "test": "playwright test"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.65.0"
+  }
+}

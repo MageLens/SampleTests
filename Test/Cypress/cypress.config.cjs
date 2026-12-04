@@ -11,7 +11,7 @@ module.exports = defineConfig({
     requestTimeout: 15000,
     e2e: {
         baseUrl: process.env.MAGENTO_BASE_URL,
-        specPattern: 'Test/Cypress/**/*.cy.js',
+        specPattern: '**/*.cy.js',
         supportFile: false,
         setupNodeEvents (_on, config) {
             const file = process.env.SAMPLE_FIXTURES_FILE || 'coverage/project-fixtures.json';

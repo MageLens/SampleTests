@@ -3,7 +3,7 @@
 const { defineConfig } = require('@playwright/test');
 
 module.exports = defineConfig({
-    testDir: './Test/Playwright',
+    testDir: '.',
     timeout: 90000,
     expect: { timeout: 15000 },
     use: {
