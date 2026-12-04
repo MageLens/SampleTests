@@ -1,14 +1,12 @@
+<!-- Copyright (c)  MageLens -->
+
 # MageLens Sample Tests
 
-This repository is for the optional browser tests planned for the [MageLens](https://github.com/MageLens/MageLens) `--demo` installer option.
+`./install.sh --demo` in [MageLens](https://github.com/MageLens/MageLens) installs [Magefan Blog](https://github.com/magefan/module-blog) and these tests. Run `./bin/run-coverage` from the installed project to run the selected suite.
 
-The suites will exercise [Magefan Blog](https://github.com/magefan/module-blog). The installer will fetch the module from upstream and place it in `app/code/Magefan/Blog` under the Magento application root.
+Both Cypress and Playwright run the same two journeys on Luma and Hyvä CSP.
 
-| Installer flags | Runner | Storefront |
-| --- | --- | --- |
-| `--demo` | Cypress | Luma |
-| `--demo --hyva` | Cypress | Hyvä CSP |
-| `--demo --playwright` | Playwright | Luma |
-| `--demo --hyva --playwright` | Playwright | Hyvä CSP |
+1. A reader opens a published article from the blog and sees its heading and body.
+2. A reader opens a category and sees its published article. The category excludes an unrelated article and a draft. The draft's direct route returns the reader to the blog.
 
-The sample suites and installer integration are planned. Suite layout and test scenarios are open for design. Follow [MageLens issue #135](https://github.com/MageLens/MageLens/issues/135) for the installer and CI work.
+The specs describe the journeys. Runner-specific support files own locators and assertions. The MageLens fixture hook creates and cleans up only its own articles and category.
