@@ -30,11 +30,6 @@ Use the database host configured in the disposable shop and an Admin account aut
 
 ## Collect coverage with MageLens
 
-From the installed MageLens project, run the sample setup explicitly, then start coverage.
-
-```sh
-./src/app/code/Magefan/Blog/Test/MageLens/prepare-compose
-./bin/run-coverage
-```
+MageLens installs the selected variant and attaches its collectors. See its [browser fixture setup instructions](https://github.com/MageLens/MageLens/blob/main/compose/docs/coverage.md#prepare-browser-fixtures) for running the same seeder against a MageLens shop before coverage.
 
 Follow the [contributor instructions](AGENTS.md) when changing fixture setup.

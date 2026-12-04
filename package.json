@@ -2,7 +2,7 @@
   "name": "magelens-sample-tests",
   "private": true,
   "scripts": {
-    "fixtures": "node Test/MageLens/seed.cjs --write",
+    "fixtures": "node Test/fixtures.cjs --write",
     "test:playwright": "playwright test",
     "test:cypress": "cypress run"
   },
