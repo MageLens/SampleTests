@@ -1,13 +1,13 @@
 // Copyright (c)  MageLens
 
 const { readFileSync } = require('node:fs'),
-    { expect } = require('../../../../../../../playwright/support.cjs');
+    { expect } = require('./runner.cjs');
 
 const articleTitle = (page, article) => page.locator('main .post-list .post-title a').filter({ hasText: article.title });
 
 /** Read the articles and category prepared for this coverage run. */
 function blog () {
-    return JSON.parse(readFileSync('coverage/project-fixtures.json', 'utf8')).Magefan_Blog;
+    return JSON.parse(readFileSync(process.env.SAMPLE_FIXTURES_FILE || 'coverage/project-fixtures.json', 'utf8')).Magefan_Blog;
 }
 
 /** Open the configured blog home page within the current store view.

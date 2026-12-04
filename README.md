@@ -2,13 +2,39 @@
 
 # MageLens Sample Tests
 
-`./install.sh --demo` in [MageLens](https://github.com/MageLens/MageLens) installs [Magefan Blog](https://github.com/magefan/module-blog) and these tests. Run `./bin/run-coverage` from the installed project to run the selected suite.
+`./install.sh --demo` in [MageLens](https://github.com/MageLens/MageLens) installs [Magefan Blog](https://github.com/magefan/module-blog) and these tests.
 
 Both Cypress and Playwright run the same two journeys on Luma and Hyvä CSP.
 
 1. A reader opens a published article from the blog and sees its heading and body.
 2. A reader opens a category and sees its published article. The category excludes an unrelated article and a draft. Direct links to the draft and an unpublished category return the reader to the blog.
 
-The specs describe the journeys. Runner-specific support files own locators and assertions. The installer prepares the demo articles and categories before coverage starts. Both suites reuse them by their reserved URL keys. Run `./bin/prepare-demo-fixtures` to verify or restore missing fixtures before a later run. Set `MAGELENS_DEMO_ADMIN` to your local Admin username if it differs from `application`.
+The specs describe the journeys. Runner-specific support files own locators and assertions.
+
+## Run with native runners
+
+Use a disposable Magento or Mage-OS installation with Magefan Blog enabled, PHP and n98-magerun2. Install Node dependencies with `npm ci`. From the SampleTests checkout, prepare the data and run either suite with Chrome for Testing.
+
+```sh
+export MAGENTO_BASE_URL=https://shop.test
+export MAGENTO_ROOT=/path/to/magento
+export MAGENTO_DB_HOST=localhost
+export MAGENTO_ADMIN_USER=application
+export CHROME_FOR_TESTING=/path/to/chrome
+npm run fixtures
+npm run test:playwright
+npm run test:cypress -- --browser "$CHROME_FOR_TESTING"
+```
+
+Use the database host configured in the disposable shop and an Admin account authorized to save blog posts and categories. Set `MAGENTO_MAGERUN` if the PHAR is outside `bin/n98-magerun2.phar`. Set `MAGENTO_PHP` to select a PHP executable and `MAGENTO_CA_FILE` to trust a local CA for the setup requests. `SAMPLE_IGNORE_HTTPS_ERRORS=1` allows Playwright to visit a self-signed local storefront. Both suites read `coverage/project-fixtures.json` by default. Override the location with `SAMPLE_FIXTURES_FILE`.
+
+## Collect coverage with MageLens
+
+From the installed MageLens project, run the sample setup explicitly, then start coverage.
+
+```sh
+./src/app/code/Magefan/Blog/Test/MageLens/prepare-compose
+./bin/run-coverage
+```
 
 Follow the [contributor instructions](AGENTS.md) when changing fixture setup.

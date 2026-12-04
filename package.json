@@ -1,0 +1,13 @@
+{
+  "name": "magelens-sample-tests",
+  "private": true,
+  "scripts": {
+    "fixtures": "node Test/MageLens/seed.cjs --write",
+    "test:playwright": "playwright test",
+    "test:cypress": "cypress run"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.65.0",
+    "cypress": "16.4.0"
+  }
+}

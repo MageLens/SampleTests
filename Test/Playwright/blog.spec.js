@@ -1,6 +1,6 @@
 // Copyright (c)  MageLens
 
-const { test } = require('../../../../../../../playwright/support.cjs'),
+const { test } = require('./runner.cjs'),
     { blog, openBlog, seeArticleInList, readArticle, seeArticle, browseCategory, seeCategory, seeArticleExcluded, followDraftLink, followPrivateCategoryLink, seeBlog } = require('./support');
 
 test.describe('Magefan Blog', () => {

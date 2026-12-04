@@ -5,21 +5,25 @@ const { spawnSync } = require('node:child_process');
 const { createHash } = require('node:crypto');
 const { lookup } = require('node:dns');
 const { readFileSync } = require('node:fs');
-const { request } = require('node:https');
+const http = require('node:http');
+const https = require('node:https');
+const path = require('node:path');
 
-const base = new URL(process.argv[2]);
-const ca = readFileSync(0);
-const administrator = process.argv[3] || 'application';
+const env = process.env;
+const root = path.resolve(env.MAGENTO_ROOT || '.');
+const administrator = env.MAGENTO_ADMIN_USER || 'application';
 
 function php (script, args) {
-    const result = spawnSync('php', [script, '--no-ansi', '--no-interaction', ...args], { encoding: 'utf8' });
+    const result = spawnSync(env.MAGENTO_PHP || 'php', [script, '--no-ansi', '--no-interaction', ...args], {
+        cwd: root, encoding: 'utf8'
+    });
     // Keep CLI diagnostics out of errors because this process also creates an Admin token.
     assert.equal(result.status, 0, script + ' ' + args[0] + ' failed.');
     return result.stdout.trim();
 }
 
 function magerun (command, ...args) {
-    return php('bin/n98-magerun2.phar', [command, ...args]);
+    return php(env.MAGENTO_MAGERUN || 'bin/n98-magerun2.phar', [command, ...args]);
 }
 
 function query (sql) {
@@ -58,7 +62,7 @@ function findFixture (prefix, entity, fields) {
     return Number(records[0].id);
 }
 
-function blogApi (endpoint, fields, token) {
+function blogApi (connection, endpoint, fields, token) {
     const body = fields && JSON.stringify({ data: JSON.stringify(fields) });
     const headers = { Accept: 'application/json' };
     if (body) {
@@ -67,12 +71,8 @@ function blogApi (endpoint, fields, token) {
         headers.Authorization = 'Bearer ' + token;
     }
     return new Promise((resolve, reject) => {
-        const req = request(new URL('rest/V1/blog/' + endpoint, base), {
-            method: body ? 'POST' : 'GET',
-            headers,
-            ca,
-            allowPartialTrustChain: true,
-            lookup: (hostname, options, done) => lookup('app', options, done)
+        const req = connection.transport.request(new URL('rest/V1/blog/' + endpoint, connection.base), {
+            ...connection.options, method: body ? 'POST' : 'GET', headers
         }, response => {
             let content = '';
             response.setEncoding('utf8').on('data', chunk => { content += chunk; });
@@ -96,7 +96,7 @@ function blogApi (endpoint, fields, token) {
     });
 }
 
-function storefrontPath (url) {
+function storefrontPath (base, url) {
     const parsed = new URL(url, base);
     assert.ok(parsed.origin === base.origin && !parsed.pathname.startsWith('//'),
         'Expected a path in the local demo storefront.');
@@ -104,8 +104,21 @@ function storefrontPath (url) {
 }
 
 async function prepare () {
-    assert.equal(magerun('config:env:show', 'db.connection.default.host'), 'db',
-        'MageLens demo fixtures require the local db service.');
+    assert.ok(env.MAGENTO_BASE_URL && env.MAGENTO_DB_HOST,
+        'Set MAGENTO_BASE_URL and MAGENTO_DB_HOST for the disposable test shop.');
+    const base = new URL(env.MAGENTO_BASE_URL);
+    assert.ok(['http:', 'https:'].includes(base.protocol) && !base.username && !base.password &&
+        !base.search && !base.hash, 'MAGENTO_BASE_URL must be an HTTP(S) storefront URL without credentials.');
+    if (!base.pathname.endsWith('/')) base.pathname += '/';
+    const options = {};
+    if (env.MAGENTO_HTTP_HOST) options.lookup = (_host, settings, done) => lookup(env.MAGENTO_HTTP_HOST, settings, done);
+    if (env.MAGENTO_CA_FILE) {
+        options.ca = readFileSync(env.MAGENTO_CA_FILE === '-' ? 0 : env.MAGENTO_CA_FILE);
+        options.allowPartialTrustChain = true;
+    }
+    const connection = { base, options, transport: base.protocol === 'https:' ? https : http };
+    assert.equal(magerun('config:env:show', 'db.connection.default.host'), env.MAGENTO_DB_HOST,
+        'Magento database host does not match MAGENTO_DB_HOST for the disposable test shop.');
     const prefix = magerun('config:env:show', 'db.table_prefix');
     assert.match(prefix, /^[A-Za-z0-9_]*$/);
     assert.match(administrator, /^[A-Za-z0-9_.@-]+$/);
@@ -118,7 +131,7 @@ async function prepare () {
             token = magerun('admin:token:create', administrator).split('\n').at(-1);
             assert.ok(/^[A-Za-z0-9_.-]+$/.test(token), 'MageRun did not return an Admin token.');
         }
-        await blogApi(entity, fields, token);
+        await blogApi(connection, entity, fields, token);
         const created = findFixture(prefix, entity, fields);
         assert.ok(created, 'Magefan Blog did not save demo fixture ' + fields.identifier + '.');
         return created;
@@ -157,18 +170,18 @@ async function prepare () {
         // config:show prints saved overrides; these are the pinned module defaults.
         const route = php('bin/magento', ['config:show', 'mfblog/permalink/route']) || 'blog';
         const trimSlash = php('bin/magento', ['config:show', 'mfblog/permalink/redirect_to_no_slash']) || '1';
-        const path = storefrontPath(route + (trimSlash === '1' ? '' : '/'));
-        const categoryView = await blogApi('category/view/' + category + '/' + storeId);
-        const postView = await blogApi('post/view/' + published + '/' + storeId);
+        const path = storefrontPath(base, route + (trimSlash === '1' ? '' : '/'));
+        const categoryView = await blogApi(connection, 'category/view/' + category + '/' + storeId);
+        const postView = await blogApi(connection, 'post/view/' + published + '/' + storeId);
         return {
             Magefan_Blog: {
                 path,
                 category: { title: categoryTitle },
                 published: { title: publishedTitle, body },
                 unrelated: { title: unrelatedTitle },
-                draft: { title: draftTitle, path: storefrontPath('blog/post/view/id/' + draft) },
-                privateCategory: { path: storefrontPath('blog/category/view/id/' + privateCategory) },
-                warmupPaths: [path, storefrontPath(categoryView.category_url), storefrontPath(postView.post_url)]
+                draft: { title: draftTitle, path: storefrontPath(base, 'blog/post/view/id/' + draft) },
+                privateCategory: { path: storefrontPath(base, 'blog/category/view/id/' + privateCategory) },
+                warmupPaths: [path, storefrontPath(base, categoryView.category_url), storefrontPath(base, postView.post_url)]
             }
         };
     } finally {
@@ -180,7 +193,22 @@ async function prepare () {
 }
 
 prepare().then(fixtures => {
-    process.stdout.write(JSON.stringify(fixtures) + '\n');
+    const contents = JSON.stringify(fixtures) + '\n';
+    if (!process.argv.includes('--write')) {
+        process.stdout.write(contents);
+        return;
+    }
+    const { mkdirSync, mkdtempSync, renameSync, rmSync, writeFileSync } = require('node:fs');
+    const output = path.resolve(env.SAMPLE_FIXTURES_FILE || 'coverage/project-fixtures.json');
+    mkdirSync(path.dirname(output), { recursive: true });
+    const staging = mkdtempSync(path.join(path.dirname(output), '.fixtures-'));
+    const file = path.join(staging, 'fixtures.json');
+    try {
+        writeFileSync(file, contents, { mode: 0o600 });
+        renameSync(file, output);
+    } finally {
+        rmSync(staging, { recursive: true, force: true });
+    }
 }).catch(error => {
     console.error(error.message);
     process.exitCode = 1;
