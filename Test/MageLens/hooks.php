@@ -3,51 +3,15 @@
 
 declare(strict_types=1);
 
-use Magefan\Blog\Model\Category;
-use Magefan\Blog\Model\Post;
+use Magefan\Blog\Api\CategoryManagementInterface;
+use Magefan\Blog\Api\PostManagementInterface;
 use Magefan\Blog\Model\Url;
 use Magento\Framework\App\Bootstrap;
 use Magento\Framework\App\Cache\TypeListInterface;
+use Magento\Framework\App\DeploymentConfig;
+use Magento\Framework\App\ResourceConnection;
 use Magento\Framework\App\State;
-use Magento\Framework\ObjectManagerInterface;
 use Magento\Store\Model\StoreManagerInterface;
-
-require '/var/www/html/app/bootstrap.php';
-
-function fixturePost(ObjectManagerInterface $objects, string $key, string $title, array $fields): Post
-{
-    return $objects->create(Post::class)->setData($fields + [
-        'identifier' => $key,
-        'title' => $title,
-        'store_ids' => [0],
-        'is_active' => 1,
-    ]);
-}
-
-function cleanupBlog(ObjectManagerInterface $objects, string $statePath): void
-{
-    if (!is_file($statePath)) {
-        return;
-    }
-    $key = trim(file_get_contents($statePath));
-    if (!preg_match('/\Amagelens-[0-9a-f]{24}\z/', $key)) {
-        throw new RuntimeException('Invalid Magefan Blog fixture state');
-    }
-    foreach (['article', 'unrelated', 'draft'] as $suffix) {
-        $post = $objects->create(Post::class)->load("$key-$suffix", 'identifier');
-        if ($post->getId()) {
-            $post->delete();
-        }
-    }
-    foreach ([$key, "$key-private"] as $identifier) {
-        $category = $objects->create(Category::class)->load($identifier, 'identifier');
-        if ($category->getId()) {
-            $category->delete();
-        }
-    }
-    $objects->get(TypeListInterface::class)->cleanType('full_page');
-    unlink($statePath);
-}
 
 function routePath(string $url): string
 {
@@ -58,66 +22,89 @@ function routePath(string $url): string
     return $path;
 }
 
-$action = $argv[1] ?? '';
-if (!in_array($action, ['before', 'prepare', 'cleanup'], true)) {
-    throw new RuntimeException('Expected before, prepare or cleanup');
-}
-$objects = Bootstrap::create(BP, $_SERVER)->getObjectManager();
-$objects->get(State::class)->setAreaCode('adminhtml');
-$stores = $objects->get(StoreManagerInterface::class);
-$stores->setCurrentStore($stores->getDefaultStoreView());
-$statePath = BP . '/var/magelens-sample-blog';
-cleanupBlog($objects, $statePath);
-if ($action !== 'prepare') {
-    exit;
+switch ($argv[1] ?? '') {
+    case 'before':
+    case 'cleanup':
+        exit;
+    case 'prepare':
+        break;
+    default:
+        throw new RuntimeException('Expected before, prepare or cleanup');
 }
 
-$key = 'magelens-' . bin2hex(random_bytes(12));
-if (file_put_contents($statePath, $key) === false) {
-    throw new RuntimeException('Could not record fixture ownership before creating Blog content');
+require '/var/www/html/app/bootstrap.php';
+require __DIR__ . '/blog-fixtures.php';
+
+$objects = Bootstrap::create(BP, $_SERVER)->getObjectManager();
+if ($objects->get(DeploymentConfig::class)->get('db/connection/default/host') !== 'db') {
+    throw new RuntimeException('MageLens sample fixtures require the local db service.');
 }
-$categoryTitle = "Trail guides $key";
-$category = $objects->create(Category::class)->setData([
-    'identifier' => $key,
+$objects->get(State::class)->setAreaCode('adminhtml');
+$stores = $objects->get(StoreManagerInterface::class);
+$store = $stores->getDefaultStoreView();
+$stores->setCurrentStore($store);
+
+$fixtures = new BlogFixtures($objects->get(ResourceConnection::class));
+$categories = $objects->get(CategoryManagementInterface::class);
+$posts = $objects->get(PostManagementInterface::class);
+$categoryTitle = 'Trail guides (MageLens demo)';
+$categoryId = $fixtures->findOrCreate($categories, 'category', [
+    'identifier' => 'magelens-demo-trail-guides',
     'title' => $categoryTitle,
     'store_ids' => [0],
     'is_active' => 1,
     'include_in_sidebar_tree' => '1',
-])->save();
-
-$privateCategory = $objects->create(Category::class)->setData([
-    'identifier' => "$key-private",
-    'title' => "Editorial planning $key",
+    'display_mode' => 0,
+]);
+$privateCategoryId = $fixtures->findOrCreate($categories, 'category', [
+    'identifier' => 'magelens-demo-editorial-planning',
+    'title' => 'Editorial planning (MageLens demo)',
     'store_ids' => [0],
     'is_active' => 0,
-])->save();
+]);
 
-$articleTitle = "How to plan a day hike $key";
+$articleTitle = 'How to plan a day hike (MageLens demo)';
 $body = 'Check the route and pack water before leaving home.';
-$published = fixturePost($objects, "$key-article", $articleTitle, [
-    'categories' => [$category->getId()],
+$publishedId = $fixtures->findOrCreate($posts, 'post', [
+    'identifier' => 'magelens-demo-day-hike',
+    'title' => $articleTitle,
+    'store_ids' => [0],
+    'categories' => [$categoryId],
+    'is_active' => 1,
     'content' => "<p>$body</p>",
-])->save();
-$unrelatedTitle = "How to store a bicycle $key";
-fixturePost($objects, "$key-unrelated", $unrelatedTitle, ['content' => '<p>Keep it dry.</p>'])->save();
-$draftTitle = "Unreleased trail guide $key";
-$draft = fixturePost($objects, "$key-draft", $draftTitle, [
-    'categories' => [$category->getId()],
+]);
+$unrelatedTitle = 'How to store a bicycle (MageLens demo)';
+$fixtures->findOrCreate($posts, 'post', [
+    'identifier' => 'magelens-demo-store-a-bicycle',
+    'title' => $unrelatedTitle,
+    'store_ids' => [0],
+    'categories' => [],
+    'is_active' => 1,
+    'content' => '<p>Keep it dry.</p>',
+]);
+$draftTitle = 'Unreleased trail guide (MageLens demo)';
+$draftId = $fixtures->findOrCreate($posts, 'post', [
+    'identifier' => 'magelens-demo-unreleased-trail-guide',
+    'title' => $draftTitle,
+    'store_ids' => [0],
+    'categories' => [$categoryId],
     'is_active' => 0,
     'content' => '<p>This draft is private.</p>',
-])->save();
+]);
 
-$objects->get(TypeListInterface::class)->cleanType('full_page');
+if ($fixtures->createdRecords()) {
+    $objects->get(TypeListInterface::class)->cleanType('full_page');
+}
+$categoryUrl = BlogFixtures::readResponse($categories->view($categoryId, (int) $store->getId()))['category_url'];
+$postUrl = BlogFixtures::readResponse($posts->view($publishedId, (int) $store->getId()))['post_url'];
 $path = routePath($objects->get(Url::class)->getBaseUrl());
-$storePath = rtrim(routePath($stores->getStore()->getBaseUrl()), '/');
-$draftPath = $storePath . '/blog/post/view/id/' . $draft->getId();
-$privateCategoryPath = $storePath . '/blog/category/view/id/' . $privateCategory->getId();
+$storePath = rtrim(routePath($store->getBaseUrl()), '/');
 echo json_encode([
     'path' => $path,
     'category' => ['title' => $categoryTitle],
     'published' => ['title' => $articleTitle, 'body' => $body],
     'unrelated' => ['title' => $unrelatedTitle],
-    'draft' => ['title' => $draftTitle, 'path' => $draftPath],
-    'privateCategory' => ['path' => $privateCategoryPath],
-    'warmupPaths' => [$path, routePath($category->getCategoryUrl()), routePath($published->getPostUrl())],
+    'draft' => ['title' => $draftTitle, 'path' => "$storePath/blog/post/view/id/$draftId"],
+    'privateCategory' => ['path' => "$storePath/blog/category/view/id/$privateCategoryId"],
+    'warmupPaths' => [$path, routePath($categoryUrl), routePath($postUrl)],
 ], JSON_THROW_ON_ERROR), "\n";
