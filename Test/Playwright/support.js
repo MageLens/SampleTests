@@ -1,0 +1,95 @@
+// Copyright (c)  MageLens
+
+const { readFileSync } = require('node:fs'),
+    { expect } = require('./runner.cjs');
+
+const articleTitle = (page, article) => page.locator('main .post-list .post-title a').filter({ hasText: article.title });
+
+/** Read the articles and category prepared for this coverage run. */
+function blog () {
+    return JSON.parse(readFileSync(process.env.SAMPLE_FIXTURES_FILE || 'coverage/project-fixtures.json', 'utf8')).Magefan_Blog;
+}
+
+/** Open the configured blog home page within the current store view.
+ * @param {import("@playwright/test").Page} page Storefront page for this scenario.
+ */
+async function openBlog (page) {
+    const response = await page.goto(blog().path);
+    expect(response.ok()).toBe(true);
+}
+
+/** Verify that a seeded article is visible in the current listing.
+ * @param {import("@playwright/test").Page} page Storefront page for this scenario.
+ * @param {{title: string, body?: string}} article Fixture article from this run.
+ */
+async function seeArticleInList (page, article) {
+    await expect(articleTitle(page, article)).toBeVisible();
+}
+
+/** Follow a seeded article's title from the current listing.
+ * @param {import("@playwright/test").Page} page Storefront page for this scenario.
+ * @param {{title: string, body?: string}} article Fixture article from this run.
+ */
+async function readArticle (page, article) {
+    await articleTitle(page, article).click();
+}
+
+/** Verify the opened article's heading and body.
+ * @param {import("@playwright/test").Page} page Storefront page for this scenario.
+ * @param {{title: string, body?: string}} article Fixture article from this run.
+ */
+async function seeArticle (page, article) {
+    await expect(page.locator('main h1')).toContainText(article.title);
+    await expect(page.locator('main .post-content')).toContainText(article.body);
+}
+
+/** Follow the seeded category link from the blog sidebar.
+ * @param {import("@playwright/test").Page} page Storefront page for this scenario.
+ * @param {{title: string}} category Fixture category from this run.
+ */
+async function browseCategory (page, category) {
+    await page.locator('main .block-categories a').filter({ hasText: category.title }).click();
+}
+
+/** Verify the category page heading.
+ * @param {import("@playwright/test").Page} page Storefront page for this scenario.
+ * @param {{title: string}} category Fixture category from this run.
+ */
+async function seeCategory (page, category) {
+    await expect(page.locator('main h1')).toContainText(category.title);
+}
+
+/** Verify that a seeded article is absent from the loaded listing.
+ * @param {import("@playwright/test").Page} page Storefront page for this scenario.
+ * @param {{title: string, body?: string}} article Fixture article from this run.
+ */
+async function seeArticleExcluded (page, article) {
+    await expect(articleTitle(page, article)).toHaveCount(0);
+}
+
+/** Try the direct storefront route of a seeded draft as a guest.
+ * @param {import("@playwright/test").Page} page Storefront page for this scenario.
+ * @param {{path: string}} draft Fixture draft with a store-relative route.
+ */
+async function followDraftLink (page, draft) {
+    const response = await page.goto(draft.path);
+    expect(response.ok()).toBe(true);
+}
+
+/** Try the direct storefront route of an unpublished category as a guest.
+ * @param {import("@playwright/test").Page} page Storefront page for this scenario.
+ * @param {{path: string}} category Fixture category with a store-relative route.
+ */
+async function followPrivateCategoryLink (page, category) {
+    const response = await page.goto(category.path);
+    expect(response.ok()).toBe(true);
+}
+
+/** Verify that the reader was returned to the blog after trying unavailable content.
+ * @param {import("@playwright/test").Page} page Storefront page for this scenario.
+ */
+async function seeBlog (page) {
+    await expect(page).toHaveURL(url => url.pathname === blog().path);
+}
+
+module.exports = { blog, openBlog, seeArticleInList, readArticle, seeArticle, browseCategory, seeCategory, seeArticleExcluded, followDraftLink, followPrivateCategoryLink, seeBlog };

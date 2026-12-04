@@ -1,0 +1,77 @@
+// Copyright (c)  MageLens
+
+const articleTitle = article => cy.contains('main .post-list .post-title a', article.title);
+
+/** Read the articles and category prepared for this coverage run. */
+function blog () {
+    return Cypress.expose('projectFixtures').Magefan_Blog;
+}
+
+/** Open the configured blog home page within the current store view. */
+function openBlog () {
+    return cy.visit(blog().path);
+}
+
+/** Verify that a seeded article is visible in the current listing.
+ * @param {{title: string, body?: string}} article Fixture article from this run.
+ */
+function seeArticleInList (article) {
+    return articleTitle(article).should('be.visible');
+}
+
+/** Follow a seeded article's title from the current listing.
+ * @param {{title: string, body?: string}} article Fixture article from this run.
+ */
+function readArticle (article) {
+    return articleTitle(article).click();
+}
+
+/** Verify the opened article's heading and body.
+ * @param {{title: string, body?: string}} article Fixture article from this run.
+ */
+function seeArticle (article) {
+    cy.get('main h1').should('contain.text', article.title);
+    return cy.get('main .post-content').should('contain.text', article.body);
+}
+
+/** Follow the seeded category link from the blog sidebar.
+ * @param {{title: string}} category Fixture category from this run.
+ */
+function browseCategory (category) {
+    return cy.contains('main .block-categories a', category.title).click();
+}
+
+/** Verify the category page heading.
+ * @param {{title: string}} category Fixture category from this run.
+ */
+function seeCategory (category) {
+    return cy.get('main h1').should('contain.text', category.title);
+}
+
+/** Verify that a seeded article is absent from the loaded listing.
+ * @param {{title: string, body?: string}} article Fixture article from this run.
+ */
+function seeArticleExcluded (article) {
+    return articleTitle(article).should('not.exist');
+}
+
+/** Try the direct storefront route of a seeded draft as a guest.
+ * @param {{path: string}} draft Fixture draft with a store-relative route.
+ */
+function followDraftLink (draft) {
+    return cy.visit(draft.path);
+}
+
+/** Try the direct storefront route of an unpublished category as a guest.
+ * @param {{path: string}} category Fixture category with a store-relative route.
+ */
+function followPrivateCategoryLink (category) {
+    return cy.visit(category.path);
+}
+
+/** Verify that the reader was returned to the blog after trying unavailable content. */
+function seeBlog () {
+    return cy.location('pathname').should('eq', blog().path);
+}
+
+module.exports = { blog, openBlog, seeArticleInList, readArticle, seeArticle, browseCategory, seeCategory, seeArticleExcluded, followDraftLink, followPrivateCategoryLink, seeBlog };
