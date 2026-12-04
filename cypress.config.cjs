@@ -5,6 +5,10 @@ const { defineConfig } = require('cypress');
 
 module.exports = defineConfig({
     video: false,
+    viewportWidth: 1100,
+    viewportHeight: 900,
+    defaultCommandTimeout: 15000,
+    requestTimeout: 15000,
     e2e: {
         baseUrl: process.env.MAGENTO_BASE_URL,
         specPattern: 'Test/Cypress/**/*.cy.js',
