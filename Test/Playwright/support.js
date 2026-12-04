@@ -48,7 +48,7 @@ async function seeArticle (page, article) {
  * @param {{title: string}} category Fixture category from this run.
  */
 async function browseCategory (page, category) {
-    await page.locator('main .block-category-name').filter({ hasText: category.title }).click();
+    await page.locator('main .block-categories a').filter({ hasText: category.title }).click();
 }
 
 /** Verify the category page heading.

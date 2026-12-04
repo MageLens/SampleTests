@@ -38,7 +38,7 @@ function seeArticle (article) {
  * @param {{title: string}} category Fixture category from this run.
  */
 function browseCategory (category) {
-    return cy.contains('main .block-category-name', category.title).click();
+    return cy.contains('main .block-categories a', category.title).click();
 }
 
 /** Verify the category page heading.
