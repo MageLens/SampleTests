@@ -39,9 +39,11 @@ function cleanupBlog(ObjectManagerInterface $objects, string $statePath): void
             $post->delete();
         }
     }
-    $category = $objects->create(Category::class)->load($key, 'identifier');
-    if ($category->getId()) {
-        $category->delete();
+    foreach ([$key, "$key-private"] as $identifier) {
+        $category = $objects->create(Category::class)->load($identifier, 'identifier');
+        if ($category->getId()) {
+            $category->delete();
+        }
     }
     $objects->get(TypeListInterface::class)->cleanType('full_page');
     unlink($statePath);
@@ -83,6 +85,13 @@ $category = $objects->create(Category::class)->setData([
     'include_in_sidebar_tree' => '1',
 ])->save();
 
+$privateCategory = $objects->create(Category::class)->setData([
+    'identifier' => "$key-private",
+    'title' => "Editorial planning $key",
+    'store_ids' => [0],
+    'is_active' => 0,
+])->save();
+
 $articleTitle = "How to plan a day hike $key";
 $body = 'Check the route and pack water before leaving home.';
 $published = fixturePost($objects, "$key-article", $articleTitle, [
@@ -100,13 +109,15 @@ $draft = fixturePost($objects, "$key-draft", $draftTitle, [
 
 $objects->get(TypeListInterface::class)->cleanType('full_page');
 $path = routePath($objects->get(Url::class)->getBaseUrl());
-$storePath = routePath($stores->getStore()->getBaseUrl());
-$draftPath = rtrim($storePath, '/') . '/blog/post/view/id/' . $draft->getId();
+$storePath = rtrim(routePath($stores->getStore()->getBaseUrl()), '/');
+$draftPath = $storePath . '/blog/post/view/id/' . $draft->getId();
+$privateCategoryPath = $storePath . '/blog/category/view/id/' . $privateCategory->getId();
 echo json_encode([
     'path' => $path,
     'category' => ['title' => $categoryTitle],
     'published' => ['title' => $articleTitle, 'body' => $body],
     'unrelated' => ['title' => $unrelatedTitle],
     'draft' => ['title' => $draftTitle, 'path' => $draftPath],
+    'privateCategory' => ['path' => $privateCategoryPath],
     'warmupPaths' => [$path, routePath($category->getCategoryUrl()), routePath($published->getPostUrl())],
 ], JSON_THROW_ON_ERROR), "\n";

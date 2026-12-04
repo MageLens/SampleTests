@@ -62,9 +62,16 @@ function followDraftLink (draft) {
     return cy.visit(draft.path);
 }
 
-/** Verify that the reader was returned to the blog instead of seeing the draft. */
+/** Try the direct storefront route of an unpublished category as a guest.
+ * @param {{path: string}} category Fixture category with a store-relative route.
+ */
+function followPrivateCategoryLink (category) {
+    return cy.visit(category.path);
+}
+
+/** Verify that the reader was returned to the blog after trying unavailable content. */
 function seeBlog () {
     return cy.location('pathname').should('eq', blog().path);
 }
 
-module.exports = { blog, openBlog, seeArticleInList, readArticle, seeArticle, browseCategory, seeCategory, seeArticleExcluded, followDraftLink, seeBlog };
+module.exports = { blog, openBlog, seeArticleInList, readArticle, seeArticle, browseCategory, seeCategory, seeArticleExcluded, followDraftLink, followPrivateCategoryLink, seeBlog };

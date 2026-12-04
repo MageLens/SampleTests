@@ -1,7 +1,7 @@
 // Copyright (c)  MageLens
 
 const { test } = require('../../../../../../../playwright/support.cjs'),
-    { blog, openBlog, seeArticleInList, readArticle, seeArticle, browseCategory, seeCategory, seeArticleExcluded, followDraftLink, seeBlog } = require('./support');
+    { blog, openBlog, seeArticleInList, readArticle, seeArticle, browseCategory, seeCategory, seeArticleExcluded, followDraftLink, followPrivateCategoryLink, seeBlog } = require('./support');
 
 test.describe('Magefan Blog', () => {
     test('lets a reader open a published article from the blog', async ({ page }) => {
@@ -13,8 +13,8 @@ test.describe('Magefan Blog', () => {
         await seeArticle(page, published);
     });
 
-    test('lists only published articles in the selected category and keeps drafts private', async ({ page }) => {
-        const { category, published, unrelated, draft } = blog();
+    test('filters category articles and keeps unpublished content private', async ({ page }) => {
+        const { category, published, unrelated, draft, privateCategory } = blog();
 
         await openBlog(page);
         await seeArticleInList(page, unrelated);
@@ -24,6 +24,8 @@ test.describe('Magefan Blog', () => {
         await seeArticleExcluded(page, unrelated);
         await seeArticleExcluded(page, draft);
         await followDraftLink(page, draft);
+        await seeBlog(page);
+        await followPrivateCategoryLink(page, privateCategory);
         await seeBlog(page);
     });
 });

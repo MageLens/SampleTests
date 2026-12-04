@@ -76,11 +76,20 @@ async function followDraftLink (page, draft) {
     expect(response.ok()).toBe(true);
 }
 
-/** Verify that the reader was returned to the blog instead of seeing the draft.
+/** Try the direct storefront route of an unpublished category as a guest.
+ * @param {import("@playwright/test").Page} page Storefront page for this scenario.
+ * @param {{path: string}} category Fixture category with a store-relative route.
+ */
+async function followPrivateCategoryLink (page, category) {
+    const response = await page.goto(category.path);
+    expect(response.ok()).toBe(true);
+}
+
+/** Verify that the reader was returned to the blog after trying unavailable content.
  * @param {import("@playwright/test").Page} page Storefront page for this scenario.
  */
 async function seeBlog (page) {
     await expect(page).toHaveURL(url => url.pathname === blog().path);
 }
 
-module.exports = { blog, openBlog, seeArticleInList, readArticle, seeArticle, browseCategory, seeCategory, seeArticleExcluded, followDraftLink, seeBlog };
+module.exports = { blog, openBlog, seeArticleInList, readArticle, seeArticle, browseCategory, seeCategory, seeArticleExcluded, followDraftLink, followPrivateCategoryLink, seeBlog };
