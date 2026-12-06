@@ -205,7 +205,44 @@ async function prepare () {
         for (const post of [published, draft, taggedArticle]) {
             await addPostTag(post, tag);
         }
-        if (fixturesChanged) php('bin/magento', ['cache:clean', 'full_page']);
+        const archive = {
+            month: 'April 2016',
+            published: {
+                title: 'How to clean hiking boots (MageLens demo)',
+                body: 'Brush off dry mud before rinsing the soles.'
+            },
+            otherMonth: { title: 'How to store a trail map (MageLens demo)' },
+            draft: { title: 'Unreleased boot fitting guide (MageLens demo)' }
+        };
+        const archivedPost = await findOrCreate('post', {
+            identifier: 'magelens-demo-clean-hiking-boots', title: archive.published.title,
+            store_ids: [0], categories: [], is_active: 1, publish_time: '2016-04-15 12:00:00',
+            content: '<p>' + archive.published.body + '</p>'
+        });
+        await findOrCreate('post', {
+            identifier: 'magelens-demo-store-a-trail-map', title: archive.otherMonth.title,
+            store_ids: [0], categories: [], is_active: 1, publish_time: '2016-05-15 12:00:00',
+            content: '<p>Keep it folded in a waterproof pouch.</p>'
+        });
+        await findOrCreate('post', {
+            identifier: 'magelens-demo-unreleased-boot-fitting-guide', title: archive.draft.title,
+            store_ids: [0], categories: [], is_active: 0, publish_time: '2016-04-16 12:00:00',
+            content: '<p>This fitting guide is still being edited.</p>'
+        });
+        const sidebarSettings = {
+            'mfblog/sidebar/tag_claud/animated': '1',
+            'mfblog/sidebar/tag_claud/cloud_height': '180',
+            'mfblog/sidebar/rss_feed/enabled': '1'
+        };
+        let sidebarChanged = false;
+        for (const [setting, value] of Object.entries(sidebarSettings)) {
+            if (php('bin/magento', ['config:show', setting]) === value) continue;
+            php('bin/magento', ['config:set', setting, value]);
+            assert.equal(php('bin/magento', ['config:show', setting]), value, 'Could not prepare ' + setting + '.');
+            sidebarChanged = true;
+        }
+        if (sidebarChanged) php('bin/magento', ['cache:clean', 'config', 'full_page']);
+        else if (fixturesChanged) php('bin/magento', ['cache:clean', 'full_page']);
         // config:show prints saved overrides; these are the pinned module defaults.
         const route = php('bin/magento', ['config:show', 'mfblog/permalink/route']) || 'blog';
         const trimSlash = php('bin/magento', ['config:show', 'mfblog/permalink/redirect_to_no_slash']) || '1';
@@ -214,6 +251,7 @@ async function prepare () {
         const postView = await blogApi(connection, 'post/view/' + published + '/' + storeId);
         const tagView = await blogApi(connection, 'tag/view/' + tag + '/' + storeId);
         const taggedArticleView = await blogApi(connection, 'post/view/' + taggedArticle + '/' + storeId);
+        const archivedPostView = await blogApi(connection, 'post/view/' + archivedPost + '/' + storeId);
         const publishedPath = storefrontPath(base, postView.post_url);
         const tagPath = storefrontPath(base, tagView.tag_url);
         const taggedArticlePath = storefrontPath(base, taggedArticleView.post_url);
@@ -228,7 +266,9 @@ async function prepare () {
                 search: { published: publishedSearch, draft: draftSearch },
                 tag: { title: tagTitle, path: tagPath },
                 taggedArticle: { title: taggedArticleTitle, body: taggedArticleBody, path: taggedArticlePath },
-                warmupPaths: [path, storefrontPath(base, categoryView.category_url), publishedPath, tagPath, taggedArticlePath]
+                archive,
+                warmupPaths: [path, storefrontPath(base, categoryView.category_url), publishedPath, tagPath,
+                    taggedArticlePath, storefrontPath(base, archivedPostView.post_url)]
             }
         };
     } finally {

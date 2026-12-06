@@ -1,11 +1,15 @@
 // Copyright (c)  MageLens
 
-const { test } = require('./runner.cjs'),
-    {
-        blog, openBlog, seeArticleInList, readArticle, seeArticle, browseCategory, seeCategory, seeArticleExcluded,
-        followDraftLink, followPrivateCategoryLink, seeBlog, searchBlog, seeSearchResults, seeArticleInSearchResults,
-        seeNoSearchResults, browseTag, seeTag
-    } = require('./support');
+const { test } = require('./runner.cjs');
+const { blog } = require('./helpers/blog/fixtures');
+const { openBlog, seeBlog } = require('./helpers/blog/home');
+const { seeArticleInList, readArticle, seeArticleExcluded } = require('./helpers/blog/listing');
+const { seeArticle, followDraftLink } = require('./helpers/blog/article');
+const { browseCategory, seeCategory, followPrivateCategoryLink } = require('./helpers/blog/category');
+const { searchBlog, seeSearchResults, seeArticleInSearchResults, seeNoSearchResults } = require('./helpers/blog/search');
+const { browseTag, seeTag, seeAnimatedTagCloud } = require('./helpers/blog/tag');
+const { browseArchive, seeArchive } = require('./helpers/blog/archive');
+const { seePublishedArticleInFeed } = require('./helpers/blog/feed');
 
 test.describe('Magefan Blog', () => {
     test('lets a reader open a published article from the blog', async ({ page }) => {
@@ -65,5 +69,32 @@ test.describe('Magefan Blog', () => {
         await seeArticleExcluded(page, draft);
         await readArticle(page, taggedArticle);
         await seeArticle(page, taggedArticle);
+    });
+
+    test('lets a reader find a published article in a monthly archive', async ({ page }) => {
+        const { archive } = blog();
+
+        await openBlog(page);
+        await browseArchive(page, archive.month);
+        await seeArchive(page, archive.month);
+        await seeArticleInList(page, archive.published);
+        await seeArticleExcluded(page, archive.otherMonth);
+        await seeArticleExcluded(page, archive.draft);
+        await readArticle(page, archive.published);
+        await seeArticle(page, archive.published);
+    });
+
+    test('draws the animated tag cloud for a published topic', async ({ page }) => {
+        const { tag } = blog();
+
+        await openBlog(page);
+        await seeAnimatedTagCloud(page, tag);
+    });
+
+    test('offers an RSS feed with links to published articles', async ({ page }) => {
+        const { published, draft } = blog();
+
+        await openBlog(page);
+        await seePublishedArticleInFeed(page, published, draft);
     });
 });
