@@ -12,7 +12,7 @@ module.exports = defineConfig({
     e2e: {
         baseUrl: process.env.MAGENTO_BASE_URL,
         specPattern: '**/*.cy.js',
-        supportFile: false,
+        supportFile: 'cypress.support.js',
         setupNodeEvents (_on, config) {
             const file = process.env.SAMPLE_FIXTURES_FILE || 'coverage/project-fixtures.json';
             config.expose = { ...config.expose, projectFixtures: JSON.parse(readFileSync(file, 'utf8')) };
