@@ -1,10 +1,14 @@
 // Copyright (c)  MageLens
 
-const {
-    blog, openBlog, seeArticleInList, readArticle, seeArticle, browseCategory, seeCategory, seeArticleExcluded,
-    followDraftLink, followPrivateCategoryLink, seeBlog, searchBlog, seeSearchResults, seeArticleInSearchResults,
-    seeNoSearchResults, browseTag, seeTag
-} = require('./support');
+const { blog } = require('./helpers/blog/fixtures');
+const { openBlog, seeBlog } = require('./helpers/blog/home');
+const { seeArticleInList, readArticle, seeArticleExcluded } = require('./helpers/blog/listing');
+const { seeArticle, followDraftLink } = require('./helpers/blog/article');
+const { browseCategory, seeCategory, followPrivateCategoryLink } = require('./helpers/blog/category');
+const { searchBlog, seeSearchResults, seeArticleInSearchResults, seeNoSearchResults } = require('./helpers/blog/search');
+const { browseTag, seeTag, seeAnimatedTagCloud } = require('./helpers/blog/tag');
+const { browseArchive, seeArchive } = require('./helpers/blog/archive');
+const { seePublishedArticleInFeed } = require('./helpers/blog/feed');
 
 describe('Magefan Blog', () => {
     it('lets a reader open a published article from the blog', () => {
@@ -64,5 +68,32 @@ describe('Magefan Blog', () => {
         seeArticleExcluded(draft);
         readArticle(taggedArticle);
         seeArticle(taggedArticle);
+    });
+
+    it('lets a reader find a published article in a monthly archive', () => {
+        const { archive } = blog();
+
+        openBlog();
+        browseArchive(archive.month);
+        seeArchive(archive.month);
+        seeArticleInList(archive.published);
+        seeArticleExcluded(archive.otherMonth);
+        seeArticleExcluded(archive.draft);
+        readArticle(archive.published);
+        seeArticle(archive.published);
+    });
+
+    it('draws the animated tag cloud for a published topic', () => {
+        const { tag } = blog();
+
+        openBlog();
+        seeAnimatedTagCloud(tag);
+    });
+
+    it('offers an RSS feed with links to published articles', () => {
+        const { published, draft } = blog();
+
+        openBlog();
+        seePublishedArticleInFeed(published, draft);
     });
 });
