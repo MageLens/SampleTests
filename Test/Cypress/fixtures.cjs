@@ -65,10 +65,10 @@ function findFixture (prefix, entity, fields) {
 function blogApi (connection, endpoint, fields, token, method = fields ? 'POST' : 'GET') {
     const body = fields && JSON.stringify({ data: JSON.stringify(fields) });
     const headers = { Accept: 'application/json' };
+    if (token) headers.Authorization = 'Bearer ' + token;
     if (body) {
         headers['Content-Type'] = 'application/json';
         headers['Content-Length'] = Buffer.byteLength(body);
-        headers.Authorization = 'Bearer ' + token;
     }
     return new Promise((resolve, reject) => {
         const req = connection.transport.request(new URL('rest/V1/blog/' + endpoint, connection.base), {
@@ -123,35 +123,40 @@ async function prepare () {
     assert.match(prefix, /^[A-Za-z0-9_]*$/);
     assert.match(administrator, /^[A-Za-z0-9_.@-]+$/);
     let token;
+    let fixturesChanged = false;
 
-    async function saveFixture (endpoint, fields, method) {
+    async function adminBlogApi (endpoint, fields, method) {
         if (!token) {
             token = magerun('admin:token:create', administrator).split('\n').at(-1);
             assert.ok(/^[A-Za-z0-9_.-]+$/.test(token), 'MageRun did not return an Admin token.');
         }
-        await blogApi(connection, endpoint, fields, token, method);
+        const record = await blogApi(connection, endpoint, fields, token, method);
+        if (fields) fixturesChanged = true;
+        return record;
     }
 
     async function findOrCreate (entity, fields) {
         const existing = findFixture(prefix, entity, fields);
         if (existing !== undefined) return existing;
-        await saveFixture(entity, fields);
+        await adminBlogApi(entity, fields);
         const created = findFixture(prefix, entity, fields);
         assert.ok(created, 'Magefan Blog did not save demo fixture ' + fields.identifier + '.');
         return created;
     }
 
-    function postTags (post) {
-        return readValue('(SELECT COALESCE(JSON_ARRAYAGG(tag_id), JSON_ARRAY()) FROM ' + prefix +
-            'magefan_blog_post_tag WHERE post_id = ' + post + ')').map(Number);
+    async function postTags (post) {
+        const { tags } = await adminBlogApi('post/' + post);
+        assert.ok(Array.isArray(tags), 'Magefan Blog did not return tags for demo post ' + post + '.');
+        return tags.map(Number);
     }
 
     async function addPostTag (post, tag) {
-        const tags = postTags(post);
+        const tags = await postTags(post);
         if (tags.includes(tag)) return;
         const expected = [...tags, tag];
-        await saveFixture('post/' + post, { tags: expected }, 'PUT');
-        assert.deepEqual(new Set(postTags(post)), new Set(expected), 'Magefan Blog did not save the demo post tags.');
+        await adminBlogApi('post/' + post, { tags: expected }, 'PUT');
+        const saved = await postTags(post);
+        assert.deepEqual(new Set(saved), new Set(expected), 'Magefan Blog did not save the demo post tags.');
     }
 
     try {
@@ -195,11 +200,12 @@ async function prepare () {
             identifier: 'magelens-demo-first-aid-kit', title: taggedArticleTitle, store_ids: [0],
             categories: [], is_active: 1, content: '<p>' + taggedArticleBody + '</p>'
         });
-        assert.ok(!postTags(unrelated).includes(tag), 'The unrelated demo article has the demo hiking tag.');
+        const unrelatedTags = await postTags(unrelated);
+        assert.ok(!unrelatedTags.includes(tag), 'The unrelated demo article has the demo hiking tag.');
         for (const post of [published, draft, taggedArticle]) {
             await addPostTag(post, tag);
         }
-        if (token) php('bin/magento', ['cache:clean', 'full_page']);
+        if (fixturesChanged) php('bin/magento', ['cache:clean', 'full_page']);
         // config:show prints saved overrides; these are the pinned module defaults.
         const route = php('bin/magento', ['config:show', 'mfblog/permalink/route']) || 'blog';
         const trimSlash = php('bin/magento', ['config:show', 'mfblog/permalink/redirect_to_no_slash']) || '1';

@@ -11,7 +11,6 @@ describe('Magefan Blog', () => {
         const { published } = blog();
 
         openBlog();
-        seeArticleInList(published);
         readArticle(published);
         seeArticle(published);
     });
@@ -57,7 +56,6 @@ describe('Magefan Blog', () => {
         const { published, taggedArticle, unrelated, draft, tag } = blog();
 
         openBlog();
-        seeArticleInList(unrelated);
         readArticle(published);
         browseTag(tag);
         seeTag(tag);

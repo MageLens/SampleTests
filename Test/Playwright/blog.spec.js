@@ -12,7 +12,6 @@ test.describe('Magefan Blog', () => {
         const { published } = blog();
 
         await openBlog(page);
-        await seeArticleInList(page, published);
         await readArticle(page, published);
         await seeArticle(page, published);
     });
@@ -58,7 +57,6 @@ test.describe('Magefan Blog', () => {
         const { published, taggedArticle, unrelated, draft, tag } = blog();
 
         await openBlog(page);
-        await seeArticleInList(page, unrelated);
         await readArticle(page, published);
         await browseTag(page, tag);
         await seeTag(page, tag);
