@@ -57,7 +57,7 @@ To include the Admin spec, supply `MAGENTO_ADMIN_PASSWORD` to the native runner 
 
 ## Collect coverage with MageLens
 
-MageLens installs the selected variant and attaches its collectors. See its [browser fixture setup instructions](https://github.com/MageLens/MageLens/blob/main/compose/docs/coverage.md#prepare-browser-fixtures) for running that variant’s seeder against a MageLens shop before coverage.
+MageLens installs the selected variant and attaches its collectors. See its [browser fixture setup instructions](https://github.com/MageLens/MageLens/blob/HEAD/compose/docs/coverage.md#prepare-browser-fixtures) for running that variant’s seeder against a MageLens shop before coverage.
 
 For the Admin spec in MageLens, pass `MAGENTO_ADMIN_USER` and `MAGENTO_ADMIN_PASSWORD` through Compose `runner.environment` and recreate the runner. MageLens's Cypress config copies these variables directly into `config.env` so Cypress preserves the password as a string. In older MageLens installations, add that mapping in `setupNodeEvents` in the coverage project's `cypress.config.cjs`.
 
