@@ -12,6 +12,11 @@ const path = require('node:path');
 const env = process.env;
 const root = path.resolve(env.MAGENTO_ROOT || '.');
 const administrator = env.MAGENTO_ADMIN_USER || 'application';
+const blogEditor = {
+    username: 'magelens_sample_blog_editor',
+    password: '[MageLensDemo123]',
+    email: 'magelens-blog-editor@example.test'
+};
 
 function php (script, args) {
     const result = spawnSync(env.MAGENTO_PHP || 'php', [script, '--no-ansi', '--no-interaction', ...args], {
@@ -62,7 +67,25 @@ function findFixture (prefix, entity, fields) {
     return Number(records[0].id);
 }
 
-function blogApi (connection, endpoint, fields, token, method = fields ? 'POST' : 'GET') {
+function request (connection, url, method, headers = {}, body) {
+    return new Promise((resolve, reject) => {
+        const req = connection.transport.request(url, {
+            ...connection.options, method, headers
+        }, response => {
+            let content = '';
+            response.setEncoding('utf8').on('data', chunk => { content += chunk; });
+            response.on('error', reject);
+            response.on('end', () => {
+                resolve({ status: response.statusCode, headers: response.headers, content });
+            });
+        });
+        req.setTimeout(30000, () => req.destroy(new Error('Magento fixture request timed out.')));
+        req.on('error', reject);
+        req.end(body);
+    });
+}
+
+async function blogApi (connection, endpoint, fields, token, method = fields ? 'POST' : 'GET') {
     const body = fields && JSON.stringify({ data: JSON.stringify(fields) });
     const headers = { Accept: 'application/json' };
     if (token) headers.Authorization = 'Bearer ' + token;
@@ -70,30 +93,13 @@ function blogApi (connection, endpoint, fields, token, method = fields ? 'POST' 
         headers['Content-Type'] = 'application/json';
         headers['Content-Length'] = Buffer.byteLength(body);
     }
-    return new Promise((resolve, reject) => {
-        const req = connection.transport.request(new URL('rest/V1/blog/' + endpoint, connection.base), {
-            ...connection.options, method, headers
-        }, response => {
-            let content = '';
-            response.setEncoding('utf8').on('data', chunk => { content += chunk; });
-            response.on('error', reject);
-            response.on('end', () => {
-                try {
-                    assert.equal(response.statusCode, 200, 'Magefan Blog REST request failed for ' + endpoint + '.');
-                    const envelope = JSON.parse(content);
-                    const record = typeof envelope === 'string' ? JSON.parse(envelope) : envelope;
-                    assert.ok(record && typeof record === 'object' && !record.error,
-                        'Magefan Blog REST rejected ' + endpoint + '.');
-                    resolve(record);
-                } catch (error) {
-                    reject(error);
-                }
-            });
-        });
-        req.setTimeout(30000, () => req.destroy(new Error('Magefan Blog REST request timed out.')));
-        req.on('error', reject);
-        req.end(body);
-    });
+    const url = new URL('rest/V1/blog/' + endpoint, connection.base);
+    const response = await request(connection, url, method, headers, body);
+    assert.equal(response.status, 200, 'Magefan Blog REST request failed for ' + endpoint + '.');
+    const envelope = JSON.parse(response.content);
+    const record = typeof envelope === 'string' ? JSON.parse(envelope) : envelope;
+    assert.ok(record && typeof record === 'object' && !record.error, 'Magefan Blog REST rejected ' + endpoint + '.');
+    return record;
 }
 
 function storefrontPath (base, url) {
@@ -101,6 +107,52 @@ function storefrontPath (base, url) {
     assert.ok(parsed.origin === base.origin && !parsed.pathname.startsWith('//'),
         'Expected a path in the local demo storefront.');
     return parsed.pathname;
+}
+
+function adminPath (base) {
+    const useCustomPath = php('bin/magento', ['config:show', 'admin/url/use_custom_path']);
+    const frontName = useCustomPath && useCustomPath !== '0'
+        ? php('bin/magento', ['config:show', 'admin/url/custom_path'])
+        : php('bin/magento', ['info:adminuri']).match(/^Admin URI: \/(\S+)$/m)?.[1];
+    assert.match(frontName || '', /^[\w-]+$/, 'Magento did not report a valid Admin front name.');
+    return storefrontPath(base, frontName);
+}
+
+async function prepareBlogEditor (connection, prefix) {
+    const { username, password, email } = blogEditor;
+    const findEditor = () => readValue(
+        "(SELECT COALESCE(JSON_ARRAYAGG(JSON_OBJECT('email', email, 'active', is_active)), JSON_ARRAY()) FROM " +
+        prefix + 'admin_user WHERE username = ' + sqlString(username) + ')'
+    )[0];
+
+    let editor = findEditor();
+    if (!editor) {
+        php('bin/magento', ['admin:user:create', '--admin-user=' + username, '--admin-password=' + password,
+            '--admin-email=' + email, '--admin-firstname=MageLens', '--admin-lastname=Blog Editor']);
+        editor = findEditor();
+    }
+    assert.ok(editor?.email === email && Number(editor.active) === 1,
+        'The Blog Admin fixture must belong to the demo editor and be active.');
+
+    // Verify the fixture through Admin sign-in before the browser journeys. The
+    // REST token endpoint can require a separate two-factor configuration.
+    const path = adminPath(connection.base);
+    const url = new URL(path, connection.base);
+    const login = await request(connection, url, 'GET');
+    const formKey = login.content.match(/<input\b[^>]*\bname="form_key"[^>]*\bvalue="([A-Za-z0-9]+)"/i)?.[1];
+    const cookie = (login.headers['set-cookie'] || []).map(value => value.split(';', 1)[0]).join('; ');
+    assert.ok(login.status === 200 && formKey && cookie, 'Could not open the Blog Admin fixture sign-in form.');
+    const body = new URLSearchParams({ form_key: formKey, 'login[username]': username, 'login[password]': password }).toString();
+    const signedIn = await request(connection, url, 'POST', {
+        Cookie: cookie,
+        'Content-Type': 'application/x-www-form-urlencoded',
+        'Content-Length': Buffer.byteLength(body)
+    }, body);
+    const destination = new URL(signedIn.headers.location || path, url);
+    assert.ok(signedIn.status === 302 && destination.origin === url.origin && destination.pathname.startsWith(path + '/'),
+        'Could not sign in with the Blog Admin fixture credentials.');
+
+    return { path, username, password };
 }
 
 async function prepare () {
@@ -122,6 +174,7 @@ async function prepare () {
     const prefix = magerun('config:env:show', 'db.table_prefix');
     assert.match(prefix, /^[A-Za-z0-9_]*$/);
     assert.match(administrator, /^[A-Za-z0-9_.@-]+$/);
+    const admin = await prepareBlogEditor(connection, prefix);
     let token;
     let fixturesChanged = false;
 
@@ -258,6 +311,7 @@ async function prepare () {
         return {
             Magefan_Blog: {
                 path,
+                admin,
                 category: { title: categoryTitle },
                 published: { title: publishedTitle, body, path: publishedPath },
                 unrelated: { title: unrelatedTitle },
