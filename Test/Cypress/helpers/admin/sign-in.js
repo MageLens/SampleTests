@@ -1,9 +1,8 @@
 // Copyright (c)  MageLens
 
-function signInToAdmin (path, username, password) {
-    if (typeof password !== 'string') {
-        throw new Error('Pass MAGENTO_ADMIN_PASSWORD as a string through the Cypress runner config.');
-    }
+function signInToAdmin ({ path, username, password } = {}) {
+    const prepared = [path, username, password].every(value => typeof value === 'string' && value.length > 0);
+    expect(prepared, 'Missing Blog Admin fixture credentials. Run npm run fixtures.').to.equal(true);
 
     cy.visit(path);
     cy.location('origin').should('eq', new URL(Cypress.config('baseUrl')).origin);

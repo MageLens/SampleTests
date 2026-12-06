@@ -14,11 +14,6 @@ module.exports = defineConfig({
         specPattern: '**/*.cy.js',
         supportFile: 'cypress.support.js',
         setupNodeEvents (_on, config) {
-            // Read the original strings after Cypress has parsed its environment overrides.
-            for (const name of ['MAGENTO_ADMIN_USER', 'MAGENTO_ADMIN_PASSWORD']) {
-                const value = process.env[name] ?? process.env['CYPRESS_' + name];
-                if (value !== undefined) config.env[name] = value;
-            }
             const file = process.env.SAMPLE_FIXTURES_FILE || 'coverage/project-fixtures.json';
             config.expose = { ...config.expose, projectFixtures: JSON.parse(readFileSync(file, 'utf8')) };
             return config;
