@@ -5,6 +5,8 @@ const { expect } = require('../../../runner.cjs');
 const postTitles = '#mfBlogPostGrid tbody .col-title';
 
 async function openBlogPosts (page) {
+    // Magento adds the overlay when it initializes the navigation widget.
+    await expect(page.locator('.admin__menu-overlay')).toBeAttached();
     const contentMenu = page.locator('#menu-magento-backend-content');
     await contentMenu.locator(':scope > a').click();
     await contentMenu.getByRole('link', { name: 'Posts', exact: true }).click();

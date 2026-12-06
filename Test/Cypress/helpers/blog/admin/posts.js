@@ -3,6 +3,8 @@
 const postTitles = '#mfBlogPostGrid tbody .col-title';
 
 function openBlogPosts () {
+    // Magento adds the overlay when it initializes the navigation widget.
+    cy.get('.admin__menu-overlay').should('exist');
     cy.get('#menu-magento-backend-content > a').click();
     cy.contains('#menu-magento-backend-content a', /^Posts$/).click();
 }
