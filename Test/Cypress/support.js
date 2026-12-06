@@ -1,8 +1,10 @@
 // Copyright (c)  MageLens
 
-const articleTitle = article => cy.contains('main .post-list .post-title a', article.title);
+const articleLinks = '.post-list .post-title a';
+const articleTitle = article => cy.contains('main ' + articleLinks, article.title);
+const nextPageLink = '.toolbar-blog-posts :is(.pages-item-next a, a.pages-item-next)[href]:not([aria-disabled="true"])';
 
-/** Read the articles and category prepared for this coverage run. */
+/** Read the blog fixtures prepared for this coverage run. */
 function blog () {
     return Cypress.expose('projectFixtures').Magefan_Blog;
 }
@@ -19,11 +21,24 @@ function seeArticleInList (article) {
     return articleTitle(article).should('be.visible');
 }
 
-/** Follow a seeded article's title from the current listing.
+/** Follow a seeded article's title, advancing through the listing as needed.
  * @param {{title: string, body?: string}} article Fixture article from this run.
  */
 function readArticle (article) {
-    return articleTitle(article).click();
+    return cy.get('main').then(main => {
+        const links = main.find(articleLinks).filter(':visible').toArray();
+        if (links.some(link => link.textContent.includes(article.title))) {
+            return articleTitle(article).click();
+        }
+
+        const next = main.find(nextPageLink).filter(':visible').first();
+        expect(next, 'Next blog page while looking for ' + article.title).to.have.length(1);
+        return cy.location('href').then(currentUrl => {
+            cy.wrap(next).click();
+            cy.location('href').should('not.eq', currentUrl);
+            return readArticle(article);
+        });
+    });
 }
 
 /** Verify the opened article's heading and body.
@@ -103,8 +118,23 @@ function seeNoSearchResults () {
     return cy.get('main .message.info.empty').should('be.visible');
 }
 
+/** Follow the tag link on the opened article.
+ * @param {{title: string}} tag Fixture tag from this run.
+ */
+function browseTag (tag) {
+    return cy.contains('main .post-tags a', tag.title).click();
+}
+
+/** Verify the tag page's canonical path and heading.
+ * @param {{title: string, path: string}} tag Fixture tag from this run.
+ */
+function seeTag (tag) {
+    cy.location('pathname').should('eq', tag.path);
+    return cy.get('main h1').should('contain.text', tag.title);
+}
+
 module.exports = {
     blog, openBlog, seeArticleInList, readArticle, seeArticle, browseCategory, seeCategory, seeArticleExcluded,
     followDraftLink, followPrivateCategoryLink, seeBlog, searchBlog, seeSearchResults, seeArticleInSearchResults,
-    seeNoSearchResults
+    seeNoSearchResults, browseTag, seeTag
 };

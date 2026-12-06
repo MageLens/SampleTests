@@ -4,8 +4,9 @@ const { readFileSync } = require('node:fs'),
     { expect } = require('./runner.cjs');
 
 const articleTitle = (page, article) => page.locator('main .post-list .post-title a').filter({ hasText: article.title });
+const nextPageLink = 'main .toolbar-blog-posts :is(.pages-item-next a, a.pages-item-next)[href]:not([aria-disabled="true"])';
 
-/** Read the articles and category prepared for this coverage run. */
+/** Read the blog fixtures prepared for this coverage run. */
 function blog () {
     return JSON.parse(readFileSync(process.env.SAMPLE_FIXTURES_FILE || 'coverage/project-fixtures.json', 'utf8')).Magefan_Blog;
 }
@@ -26,12 +27,20 @@ async function seeArticleInList (page, article) {
     await expect(articleTitle(page, article)).toBeVisible();
 }
 
-/** Follow a seeded article's title from the current listing.
+/** Follow a seeded article's title, advancing through the listing as needed.
  * @param {import("@playwright/test").Page} page Storefront page for this scenario.
  * @param {{title: string, body?: string}} article Fixture article from this run.
  */
 async function readArticle (page, article) {
-    await articleTitle(page, article).click();
+    const title = articleTitle(page, article);
+    const next = page.locator(nextPageLink).first();
+    while (!(await title.isVisible())) {
+        await expect(next, 'Next blog page while looking for ' + article.title).toBeVisible();
+        const currentUrl = page.url();
+        await next.click();
+        await expect(page).not.toHaveURL(currentUrl);
+    }
+    await title.click();
 }
 
 /** Verify the opened article's heading and body.
@@ -127,8 +136,25 @@ async function seeNoSearchResults (page) {
     await expect(page.locator('main .message.info.empty')).toBeVisible();
 }
 
+/** Follow the tag link on the opened article.
+ * @param {import("@playwright/test").Page} page Storefront page for this scenario.
+ * @param {{title: string}} tag Fixture tag from this run.
+ */
+async function browseTag (page, tag) {
+    await page.locator('main .post-tags a').filter({ hasText: tag.title }).click();
+}
+
+/** Verify the tag page's canonical path and heading.
+ * @param {import("@playwright/test").Page} page Storefront page for this scenario.
+ * @param {{title: string, path: string}} tag Fixture tag from this run.
+ */
+async function seeTag (page, tag) {
+    await expect(page).toHaveURL(url => url.pathname === tag.path);
+    await expect(page.locator('main h1')).toContainText(tag.title);
+}
+
 module.exports = {
     blog, openBlog, seeArticleInList, readArticle, seeArticle, browseCategory, seeCategory, seeArticleExcluded,
     followDraftLink, followPrivateCategoryLink, seeBlog, searchBlog, seeSearchResults, seeArticleInSearchResults,
-    seeNoSearchResults
+    seeNoSearchResults, browseTag, seeTag
 };

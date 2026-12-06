@@ -4,7 +4,7 @@ const { test } = require('./runner.cjs'),
     {
         blog, openBlog, seeArticleInList, readArticle, seeArticle, browseCategory, seeCategory, seeArticleExcluded,
         followDraftLink, followPrivateCategoryLink, seeBlog, searchBlog, seeSearchResults, seeArticleInSearchResults,
-        seeNoSearchResults
+        seeNoSearchResults, browseTag, seeTag
     } = require('./support');
 
 test.describe('Magefan Blog', () => {
@@ -12,7 +12,6 @@ test.describe('Magefan Blog', () => {
         const { published } = blog();
 
         await openBlog(page);
-        await seeArticleInList(page, published);
         await readArticle(page, published);
         await seeArticle(page, published);
     });
@@ -52,5 +51,19 @@ test.describe('Magefan Blog', () => {
         await seeSearchResults(page, search.draft);
         await seeNoSearchResults(page);
         await seeArticleExcluded(page, draft);
+    });
+
+    test('lets a reader discover another published article through its tag', async ({ page }) => {
+        const { published, taggedArticle, unrelated, draft, tag } = blog();
+
+        await openBlog(page);
+        await readArticle(page, published);
+        await browseTag(page, tag);
+        await seeTag(page, tag);
+        await seeArticleInList(page, published);
+        await seeArticleExcluded(page, unrelated);
+        await seeArticleExcluded(page, draft);
+        await readArticle(page, taggedArticle);
+        await seeArticle(page, taggedArticle);
     });
 });

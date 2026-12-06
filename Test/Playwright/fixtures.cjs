@@ -62,17 +62,17 @@ function findFixture (prefix, entity, fields) {
     return Number(records[0].id);
 }
 
-function blogApi (connection, endpoint, fields, token) {
+function blogApi (connection, endpoint, fields, token, method = fields ? 'POST' : 'GET') {
     const body = fields && JSON.stringify({ data: JSON.stringify(fields) });
     const headers = { Accept: 'application/json' };
+    if (token) headers.Authorization = 'Bearer ' + token;
     if (body) {
         headers['Content-Type'] = 'application/json';
         headers['Content-Length'] = Buffer.byteLength(body);
-        headers.Authorization = 'Bearer ' + token;
     }
     return new Promise((resolve, reject) => {
         const req = connection.transport.request(new URL('rest/V1/blog/' + endpoint, connection.base), {
-            ...connection.options, method: body ? 'POST' : 'GET', headers
+            ...connection.options, method, headers
         }, response => {
             let content = '';
             response.setEncoding('utf8').on('data', chunk => { content += chunk; });
@@ -123,18 +123,40 @@ async function prepare () {
     assert.match(prefix, /^[A-Za-z0-9_]*$/);
     assert.match(administrator, /^[A-Za-z0-9_.@-]+$/);
     let token;
+    let fixturesChanged = false;
 
-    async function findOrCreate (entity, fields) {
-        const existing = findFixture(prefix, entity, fields);
-        if (existing !== undefined) return existing;
+    async function adminBlogApi (endpoint, fields, method) {
         if (!token) {
             token = magerun('admin:token:create', administrator).split('\n').at(-1);
             assert.ok(/^[A-Za-z0-9_.-]+$/.test(token), 'MageRun did not return an Admin token.');
         }
-        await blogApi(connection, entity, fields, token);
+        const record = await blogApi(connection, endpoint, fields, token, method);
+        if (fields) fixturesChanged = true;
+        return record;
+    }
+
+    async function findOrCreate (entity, fields) {
+        const existing = findFixture(prefix, entity, fields);
+        if (existing !== undefined) return existing;
+        await adminBlogApi(entity, fields);
         const created = findFixture(prefix, entity, fields);
         assert.ok(created, 'Magefan Blog did not save demo fixture ' + fields.identifier + '.');
         return created;
+    }
+
+    async function postTags (post) {
+        const { tags } = await adminBlogApi('post/' + post);
+        assert.ok(Array.isArray(tags), 'Magefan Blog did not return tags for demo post ' + post + '.');
+        return tags.map(Number);
+    }
+
+    async function addPostTag (post, tag) {
+        const tags = await postTags(post);
+        if (tags.includes(tag)) return;
+        const expected = [...tags, tag];
+        await adminBlogApi('post/' + post, { tags: expected }, 'PUT');
+        const saved = await postTags(post);
+        assert.deepEqual(new Set(saved), new Set(expected), 'Magefan Blog did not save the demo post tags.');
     }
 
     try {
@@ -158,7 +180,7 @@ async function prepare () {
             categories: [category], is_active: 1, content: '<p>' + body + '</p>'
         });
         const unrelatedTitle = 'How to store a bicycle (MageLens demo)';
-        await findOrCreate('post', {
+        const unrelated = await findOrCreate('post', {
             identifier: 'magelens-demo-store-a-bicycle', title: unrelatedTitle, store_ids: [0],
             categories: [], is_active: 1, content: '<p>Keep it dry.</p>'
         });
@@ -168,14 +190,33 @@ async function prepare () {
             identifier: 'magelens-demo-unreleased-trail-guide', title: draftTitle, store_ids: [0],
             categories: [category], is_active: 0, content: '<p>This draft is private.</p>'
         });
-        if (token) php('bin/magento', ['cache:clean', 'full_page']);
+        const tagTitle = 'Hiking essentials (MageLens demo)';
+        const tag = await findOrCreate('tag', {
+            identifier: 'magelens-demo-hiking-essentials', title: tagTitle, store_ids: [0], is_active: 1
+        });
+        const taggedArticleTitle = 'How to pack a first-aid kit (MageLens demo)';
+        const taggedArticleBody = 'Bring bandages and blister pads for the trail.';
+        const taggedArticle = await findOrCreate('post', {
+            identifier: 'magelens-demo-first-aid-kit', title: taggedArticleTitle, store_ids: [0],
+            categories: [], is_active: 1, content: '<p>' + taggedArticleBody + '</p>'
+        });
+        const unrelatedTags = await postTags(unrelated);
+        assert.ok(!unrelatedTags.includes(tag), 'The unrelated demo article has the demo hiking tag.');
+        for (const post of [published, draft, taggedArticle]) {
+            await addPostTag(post, tag);
+        }
+        if (fixturesChanged) php('bin/magento', ['cache:clean', 'full_page']);
         // config:show prints saved overrides; these are the pinned module defaults.
         const route = php('bin/magento', ['config:show', 'mfblog/permalink/route']) || 'blog';
         const trimSlash = php('bin/magento', ['config:show', 'mfblog/permalink/redirect_to_no_slash']) || '1';
         const path = storefrontPath(base, route + (trimSlash === '1' ? '' : '/'));
         const categoryView = await blogApi(connection, 'category/view/' + category + '/' + storeId);
         const postView = await blogApi(connection, 'post/view/' + published + '/' + storeId);
+        const tagView = await blogApi(connection, 'tag/view/' + tag + '/' + storeId);
+        const taggedArticleView = await blogApi(connection, 'post/view/' + taggedArticle + '/' + storeId);
         const publishedPath = storefrontPath(base, postView.post_url);
+        const tagPath = storefrontPath(base, tagView.tag_url);
+        const taggedArticlePath = storefrontPath(base, taggedArticleView.post_url);
         return {
             Magefan_Blog: {
                 path,
@@ -185,7 +226,9 @@ async function prepare () {
                 draft: { title: draftTitle, path: storefrontPath(base, 'blog/post/view/id/' + draft) },
                 privateCategory: { path: storefrontPath(base, 'blog/category/view/id/' + privateCategory) },
                 search: { published: publishedSearch, draft: draftSearch },
-                warmupPaths: [path, storefrontPath(base, categoryView.category_url), publishedPath]
+                tag: { title: tagTitle, path: tagPath },
+                taggedArticle: { title: taggedArticleTitle, body: taggedArticleBody, path: taggedArticlePath },
+                warmupPaths: [path, storefrontPath(base, categoryView.category_url), publishedPath, tagPath, taggedArticlePath]
             }
         };
     } finally {
