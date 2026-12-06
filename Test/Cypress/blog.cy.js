@@ -3,7 +3,7 @@
 const {
     blog, openBlog, seeArticleInList, readArticle, seeArticle, browseCategory, seeCategory, seeArticleExcluded,
     followDraftLink, followPrivateCategoryLink, seeBlog, searchBlog, seeSearchResults, seeArticleInSearchResults,
-    seeNoSearchResults
+    seeNoSearchResults, browseTag, seeTag
 } = require('./support');
 
 describe('Magefan Blog', () => {
@@ -51,5 +51,20 @@ describe('Magefan Blog', () => {
         seeSearchResults(search.draft);
         seeNoSearchResults();
         seeArticleExcluded(draft);
+    });
+
+    it('lets a reader discover another published article through its tag', () => {
+        const { published, taggedArticle, unrelated, draft, tag } = blog();
+
+        openBlog();
+        seeArticleInList(unrelated);
+        readArticle(published);
+        browseTag(tag);
+        seeTag(tag);
+        seeArticleInList(published);
+        seeArticleExcluded(unrelated);
+        seeArticleExcluded(draft);
+        readArticle(taggedArticle);
+        seeArticle(taggedArticle);
     });
 });

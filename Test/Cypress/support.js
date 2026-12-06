@@ -2,7 +2,7 @@
 
 const articleTitle = article => cy.contains('main .post-list .post-title a', article.title);
 
-/** Read the articles and category prepared for this coverage run. */
+/** Read the blog fixtures prepared for this coverage run. */
 function blog () {
     return Cypress.expose('projectFixtures').Magefan_Blog;
 }
@@ -103,8 +103,23 @@ function seeNoSearchResults () {
     return cy.get('main .message.info.empty').should('be.visible');
 }
 
+/** Follow the tag link on the opened article.
+ * @param {{title: string}} tag Fixture tag from this run.
+ */
+function browseTag (tag) {
+    return cy.contains('main .post-tags a', tag.title).click();
+}
+
+/** Verify the tag page's canonical path and heading.
+ * @param {{title: string, path: string}} tag Fixture tag from this run.
+ */
+function seeTag (tag) {
+    cy.location('pathname').should('eq', tag.path);
+    return cy.get('main h1').should('contain.text', tag.title);
+}
+
 module.exports = {
     blog, openBlog, seeArticleInList, readArticle, seeArticle, browseCategory, seeCategory, seeArticleExcluded,
     followDraftLink, followPrivateCategoryLink, seeBlog, searchBlog, seeSearchResults, seeArticleInSearchResults,
-    seeNoSearchResults
+    seeNoSearchResults, browseTag, seeTag
 };

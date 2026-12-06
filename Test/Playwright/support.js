@@ -5,7 +5,7 @@ const { readFileSync } = require('node:fs'),
 
 const articleTitle = (page, article) => page.locator('main .post-list .post-title a').filter({ hasText: article.title });
 
-/** Read the articles and category prepared for this coverage run. */
+/** Read the blog fixtures prepared for this coverage run. */
 function blog () {
     return JSON.parse(readFileSync(process.env.SAMPLE_FIXTURES_FILE || 'coverage/project-fixtures.json', 'utf8')).Magefan_Blog;
 }
@@ -127,8 +127,25 @@ async function seeNoSearchResults (page) {
     await expect(page.locator('main .message.info.empty')).toBeVisible();
 }
 
+/** Follow the tag link on the opened article.
+ * @param {import("@playwright/test").Page} page Storefront page for this scenario.
+ * @param {{title: string}} tag Fixture tag from this run.
+ */
+async function browseTag (page, tag) {
+    await page.locator('main .post-tags a').filter({ hasText: tag.title }).click();
+}
+
+/** Verify the tag page's canonical path and heading.
+ * @param {import("@playwright/test").Page} page Storefront page for this scenario.
+ * @param {{title: string, path: string}} tag Fixture tag from this run.
+ */
+async function seeTag (page, tag) {
+    await expect(page).toHaveURL(url => url.pathname === tag.path);
+    await expect(page.locator('main h1')).toContainText(tag.title);
+}
+
 module.exports = {
     blog, openBlog, seeArticleInList, readArticle, seeArticle, browseCategory, seeCategory, seeArticleExcluded,
     followDraftLink, followPrivateCategoryLink, seeBlog, searchBlog, seeSearchResults, seeArticleInSearchResults,
-    seeNoSearchResults
+    seeNoSearchResults, browseTag, seeTag
 };
