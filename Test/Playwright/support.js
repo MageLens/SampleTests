@@ -92,4 +92,32 @@ async function seeBlog (page) {
     await expect(page).toHaveURL(url => url.pathname === blog().path);
 }
 
-module.exports = { blog, openBlog, seeArticleInList, readArticle, seeArticle, browseCategory, seeCategory, seeArticleExcluded, followDraftLink, followPrivateCategoryLink, seeBlog };
+/** Submit the blog sidebar search form.
+ * @param {import("@playwright/test").Page} page Storefront page for this scenario.
+ * @param {string} query Search phrase from the prepared fixtures.
+ */
+async function searchBlog (page, query) {
+    const form = page.locator('#blog_search_mini_form');
+    await form.locator('input[name="q"]').fill(query);
+    await form.locator('button[type="submit"]').click();
+}
+
+/** Verify the results page is for the submitted query.
+ * @param {import("@playwright/test").Page} page Storefront page for this scenario.
+ * @param {string} query Search phrase from the prepared fixtures.
+ */
+async function seeSearchResults (page, query) {
+    await expect(page.locator('main h1')).toContainText(query);
+}
+
+/** Verify the search results show the empty state.
+ * @param {import("@playwright/test").Page} page Storefront page for this scenario.
+ */
+async function seeNoSearchResults (page) {
+    await expect(page.locator('main .message.info.empty')).toBeVisible();
+}
+
+module.exports = {
+    blog, openBlog, seeArticleInList, readArticle, seeArticle, browseCategory, seeCategory, seeArticleExcluded,
+    followDraftLink, followPrivateCategoryLink, seeBlog, searchBlog, seeSearchResults, seeNoSearchResults
+};
