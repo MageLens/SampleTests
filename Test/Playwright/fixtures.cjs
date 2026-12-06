@@ -103,6 +103,15 @@ function storefrontPath (base, url) {
     return parsed.pathname;
 }
 
+function adminPath (base) {
+    const useCustomPath = php('bin/magento', ['config:show', 'admin/url/use_custom_path']);
+    const frontName = useCustomPath && useCustomPath !== '0'
+        ? php('bin/magento', ['config:show', 'admin/url/custom_path'])
+        : php('bin/magento', ['info:adminuri']).match(/^Admin URI: \/(\S+)$/m)?.[1];
+    assert.match(frontName || '', /^[\w-]+$/, 'Magento did not report a valid Admin front name.');
+    return storefrontPath(base, frontName);
+}
+
 async function prepare () {
     assert.ok(env.MAGENTO_BASE_URL && env.MAGENTO_DB_HOST,
         'Set MAGENTO_BASE_URL and MAGENTO_DB_HOST for the disposable test shop.');
@@ -255,12 +264,10 @@ async function prepare () {
         const publishedPath = storefrontPath(base, postView.post_url);
         const tagPath = storefrontPath(base, tagView.tag_url);
         const taggedArticlePath = storefrontPath(base, taggedArticleView.post_url);
-        const adminUri = php('bin/magento', ['info:adminuri']).match(/^Admin URI: \/(\S+)$/m);
-        assert.ok(adminUri, 'Magento did not report the Admin URI.');
         return {
             Magefan_Blog: {
                 path,
-                admin: { path: storefrontPath(base, adminUri[1]) },
+                admin: { path: adminPath(base) },
                 category: { title: categoryTitle },
                 published: { title: publishedTitle, body, path: publishedPath },
                 unrelated: { title: unrelatedTitle },
