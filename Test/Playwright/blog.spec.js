@@ -1,7 +1,11 @@
 // Copyright (c)  MageLens
 
 const { test } = require('./runner.cjs'),
-    { blog, openBlog, seeArticleInList, readArticle, seeArticle, browseCategory, seeCategory, seeArticleExcluded, followDraftLink, followPrivateCategoryLink, seeBlog } = require('./support');
+    {
+        blog, openBlog, seeArticleInList, readArticle, seeArticle, browseCategory, seeCategory, seeArticleExcluded,
+        followDraftLink, followPrivateCategoryLink, seeBlog, searchBlog, seeSearchResults, seeArticleInSearchResults,
+        seeNoSearchResults
+    } = require('./support');
 
 test.describe('Magefan Blog', () => {
     test('lets a reader open a published article from the blog', async ({ page }) => {
@@ -27,5 +31,26 @@ test.describe('Magefan Blog', () => {
         await seeBlog(page);
         await followPrivateCategoryLink(page, privateCategory);
         await seeBlog(page);
+    });
+
+    test('lets a reader find an article by its body text', async ({ page }) => {
+        const { published, unrelated, search } = blog();
+
+        await openBlog(page);
+        await seeArticleInList(page, unrelated);
+        await searchBlog(page, search.published);
+        await seeSearchResults(page, search.published);
+        await seeArticleInSearchResults(page, published);
+        await seeArticleExcluded(page, unrelated);
+    });
+
+    test('shows no results for a search that only matches a draft', async ({ page }) => {
+        const { draft, search } = blog();
+
+        await openBlog(page);
+        await searchBlog(page, search.draft);
+        await seeSearchResults(page, search.draft);
+        await seeNoSearchResults(page);
+        await seeArticleExcluded(page, draft);
     });
 });

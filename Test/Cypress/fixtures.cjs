@@ -151,7 +151,8 @@ async function prepare () {
             store_ids: [0], is_active: 0
         });
         const publishedTitle = 'How to plan a day hike (MageLens demo)';
-        const body = 'Check the route and pack water before leaving home.';
+        const publishedSearch = 'pack water';
+        const body = 'Check the route and ' + publishedSearch + ' before leaving home.';
         const published = await findOrCreate('post', {
             identifier: 'magelens-demo-day-hike', title: publishedTitle, store_ids: [0],
             categories: [category], is_active: 1, content: '<p>' + body + '</p>'
@@ -161,7 +162,8 @@ async function prepare () {
             identifier: 'magelens-demo-store-a-bicycle', title: unrelatedTitle, store_ids: [0],
             categories: [], is_active: 1, content: '<p>Keep it dry.</p>'
         });
-        const draftTitle = 'Unreleased trail guide (MageLens demo)';
+        const draftSearch = 'Unreleased trail guide';
+        const draftTitle = draftSearch + ' (MageLens demo)';
         const draft = await findOrCreate('post', {
             identifier: 'magelens-demo-unreleased-trail-guide', title: draftTitle, store_ids: [0],
             categories: [category], is_active: 0, content: '<p>This draft is private.</p>'
@@ -173,15 +175,17 @@ async function prepare () {
         const path = storefrontPath(base, route + (trimSlash === '1' ? '' : '/'));
         const categoryView = await blogApi(connection, 'category/view/' + category + '/' + storeId);
         const postView = await blogApi(connection, 'post/view/' + published + '/' + storeId);
+        const publishedPath = storefrontPath(base, postView.post_url);
         return {
             Magefan_Blog: {
                 path,
                 category: { title: categoryTitle },
-                published: { title: publishedTitle, body },
+                published: { title: publishedTitle, body, path: publishedPath },
                 unrelated: { title: unrelatedTitle },
                 draft: { title: draftTitle, path: storefrontPath(base, 'blog/post/view/id/' + draft) },
                 privateCategory: { path: storefrontPath(base, 'blog/category/view/id/' + privateCategory) },
-                warmupPaths: [path, storefrontPath(base, categoryView.category_url), storefrontPath(base, postView.post_url)]
+                search: { published: publishedSearch, draft: draftSearch },
+                warmupPaths: [path, storefrontPath(base, categoryView.category_url), publishedPath]
             }
         };
     } finally {

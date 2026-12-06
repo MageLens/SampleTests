@@ -1,6 +1,10 @@
 // Copyright (c)  MageLens
 
-const { blog, openBlog, seeArticleInList, readArticle, seeArticle, browseCategory, seeCategory, seeArticleExcluded, followDraftLink, followPrivateCategoryLink, seeBlog } = require('./support');
+const {
+    blog, openBlog, seeArticleInList, readArticle, seeArticle, browseCategory, seeCategory, seeArticleExcluded,
+    followDraftLink, followPrivateCategoryLink, seeBlog, searchBlog, seeSearchResults, seeArticleInSearchResults,
+    seeNoSearchResults
+} = require('./support');
 
 describe('Magefan Blog', () => {
     it('lets a reader open a published article from the blog', () => {
@@ -26,5 +30,26 @@ describe('Magefan Blog', () => {
         seeBlog();
         followPrivateCategoryLink(privateCategory);
         seeBlog();
+    });
+
+    it('lets a reader find an article by its body text', () => {
+        const { published, unrelated, search } = blog();
+
+        openBlog();
+        seeArticleInList(unrelated);
+        searchBlog(search.published);
+        seeSearchResults(search.published);
+        seeArticleInSearchResults(published);
+        seeArticleExcluded(unrelated);
+    });
+
+    it('shows no results for a search that only matches a draft', () => {
+        const { draft, search } = blog();
+
+        openBlog();
+        searchBlog(search.draft);
+        seeSearchResults(search.draft);
+        seeNoSearchResults();
+        seeArticleExcluded(draft);
     });
 });
