@@ -110,6 +110,16 @@ async function seeSearchResults (page, query) {
     await expect(page.locator('main h1')).toContainText(query);
 }
 
+/** Verify the result is visible and links to the matching article.
+ * @param {import("@playwright/test").Page} page Storefront page for this scenario.
+ * @param {{title: string, path: string}} article Fixture article with its canonical storefront path.
+ */
+async function seeArticleInSearchResults (page, article) {
+    const link = articleTitle(page, article);
+    await expect(link).toBeVisible();
+    await expect(link).toHaveJSProperty('href', new URL(article.path, page.url()).href);
+}
+
 /** Verify the search results show the empty state.
  * @param {import("@playwright/test").Page} page Storefront page for this scenario.
  */
@@ -119,5 +129,6 @@ async function seeNoSearchResults (page) {
 
 module.exports = {
     blog, openBlog, seeArticleInList, readArticle, seeArticle, browseCategory, seeCategory, seeArticleExcluded,
-    followDraftLink, followPrivateCategoryLink, seeBlog, searchBlog, seeSearchResults, seeNoSearchResults
+    followDraftLink, followPrivateCategoryLink, seeBlog, searchBlog, seeSearchResults, seeArticleInSearchResults,
+    seeNoSearchResults
 };

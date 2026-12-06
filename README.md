@@ -8,7 +8,7 @@ Both Cypress and Playwright run the same four journeys on Luma and Hyvä CSP.
 
 1. A reader opens a published article from the blog and sees its heading and body.
 2. A reader opens a category and sees its published article. The category excludes an unrelated article and a draft. Direct links to the draft and an unpublished category return the reader to the blog.
-3. A reader searches for a phrase in an article's body, sees the matching article in the results, and opens it. The results exclude an unrelated published article.
+3. A reader searches for a phrase in an article's body. The results link to the matching article and exclude an unrelated published article.
 4. A reader searches for a phrase that appears only in a draft and sees the empty results message.
 
 The specs describe the journeys. Runner-specific support files own locators and assertions.

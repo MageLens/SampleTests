@@ -175,16 +175,17 @@ async function prepare () {
         const path = storefrontPath(base, route + (trimSlash === '1' ? '' : '/'));
         const categoryView = await blogApi(connection, 'category/view/' + category + '/' + storeId);
         const postView = await blogApi(connection, 'post/view/' + published + '/' + storeId);
+        const publishedPath = storefrontPath(base, postView.post_url);
         return {
             Magefan_Blog: {
                 path,
                 category: { title: categoryTitle },
-                published: { title: publishedTitle, body },
+                published: { title: publishedTitle, body, path: publishedPath },
                 unrelated: { title: unrelatedTitle },
                 draft: { title: draftTitle, path: storefrontPath(base, 'blog/post/view/id/' + draft) },
                 privateCategory: { path: storefrontPath(base, 'blog/category/view/id/' + privateCategory) },
                 search: { published: publishedSearch, draft: draftSearch },
-                warmupPaths: [path, storefrontPath(base, categoryView.category_url), storefrontPath(base, postView.post_url)]
+                warmupPaths: [path, storefrontPath(base, categoryView.category_url), publishedPath]
             }
         };
     } finally {

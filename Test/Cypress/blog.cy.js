@@ -2,7 +2,8 @@
 
 const {
     blog, openBlog, seeArticleInList, readArticle, seeArticle, browseCategory, seeCategory, seeArticleExcluded,
-    followDraftLink, followPrivateCategoryLink, seeBlog, searchBlog, seeSearchResults, seeNoSearchResults
+    followDraftLink, followPrivateCategoryLink, seeBlog, searchBlog, seeSearchResults, seeArticleInSearchResults,
+    seeNoSearchResults
 } = require('./support');
 
 describe('Magefan Blog', () => {
@@ -38,10 +39,8 @@ describe('Magefan Blog', () => {
         seeArticleInList(unrelated);
         searchBlog(search.published);
         seeSearchResults(search.published);
-        seeArticleInList(published);
+        seeArticleInSearchResults(published);
         seeArticleExcluded(unrelated);
-        readArticle(published);
-        seeArticle(published);
     });
 
     it('shows no results for a search that only matches a draft', () => {

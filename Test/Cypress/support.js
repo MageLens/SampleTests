@@ -89,6 +89,15 @@ function seeSearchResults (query) {
     return cy.get('main h1').should('contain.text', query);
 }
 
+/** Verify the result is visible and links to the matching article.
+ * @param {{title: string, path: string}} article Fixture article with its canonical storefront path.
+ */
+function seeArticleInSearchResults (article) {
+    return cy.location('origin').then(origin => {
+        return articleTitle(article).should('be.visible').and('have.prop', 'href', new URL(article.path, origin).href);
+    });
+}
+
 /** Verify the search results show the empty state. */
 function seeNoSearchResults () {
     return cy.get('main .message.info.empty').should('be.visible');
@@ -96,5 +105,6 @@ function seeNoSearchResults () {
 
 module.exports = {
     blog, openBlog, seeArticleInList, readArticle, seeArticle, browseCategory, seeCategory, seeArticleExcluded,
-    followDraftLink, followPrivateCategoryLink, seeBlog, searchBlog, seeSearchResults, seeNoSearchResults
+    followDraftLink, followPrivateCategoryLink, seeBlog, searchBlog, seeSearchResults, seeArticleInSearchResults,
+    seeNoSearchResults
 };

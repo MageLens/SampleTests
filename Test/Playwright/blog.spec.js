@@ -3,7 +3,8 @@
 const { test } = require('./runner.cjs'),
     {
         blog, openBlog, seeArticleInList, readArticle, seeArticle, browseCategory, seeCategory, seeArticleExcluded,
-        followDraftLink, followPrivateCategoryLink, seeBlog, searchBlog, seeSearchResults, seeNoSearchResults
+        followDraftLink, followPrivateCategoryLink, seeBlog, searchBlog, seeSearchResults, seeArticleInSearchResults,
+        seeNoSearchResults
     } = require('./support');
 
 test.describe('Magefan Blog', () => {
@@ -39,10 +40,8 @@ test.describe('Magefan Blog', () => {
         await seeArticleInList(page, unrelated);
         await searchBlog(page, search.published);
         await seeSearchResults(page, search.published);
-        await seeArticleInList(page, published);
+        await seeArticleInSearchResults(page, published);
         await seeArticleExcluded(page, unrelated);
-        await readArticle(page, published);
-        await seeArticle(page, published);
     });
 
     test('shows no results for a search that only matches a draft', async ({ page }) => {
