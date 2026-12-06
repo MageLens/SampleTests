@@ -9,6 +9,10 @@ module.exports = defineConfig({
     viewportHeight: 900,
     defaultCommandTimeout: 15000,
     requestTimeout: 15000,
+    env: {
+        MAGENTO_ADMIN_USER: process.env.MAGENTO_ADMIN_USER,
+        MAGENTO_ADMIN_PASSWORD: process.env.MAGENTO_ADMIN_PASSWORD
+    },
     e2e: {
         baseUrl: process.env.MAGENTO_BASE_URL,
         specPattern: '**/*.cy.js',

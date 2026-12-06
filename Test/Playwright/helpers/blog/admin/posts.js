@@ -1,0 +1,29 @@
+// Copyright (c)  MageLens
+
+const { expect } = require('../../../runner.cjs');
+
+const postTitles = '#mfBlogPostGrid tbody .col-title';
+
+async function openBlogPosts (page) {
+    const contentMenu = page.locator('#menu-magento-backend-content');
+    await contentMenu.locator(':scope > a').click();
+    await contentMenu.getByRole('link', { name: 'Posts', exact: true }).click();
+}
+
+async function filterPostsByTitle (page, title) {
+    const grid = page.locator('#mfBlogPostGrid');
+    await grid.locator('thead .col-title input').fill(title);
+    await grid.getByRole('button', { name: 'Search', exact: true }).click();
+}
+
+async function seeDisabledDraft (page, draft) {
+    const titles = page.locator(postTitles);
+    await expect(titles).toHaveText([draft.title]);
+    await expect(titles.locator('..').locator('.col-status')).toHaveText('Disabled');
+}
+
+async function openDraft (page, draft) {
+    await page.locator(postTitles).filter({ hasText: draft.title }).click();
+}
+
+module.exports = { openBlogPosts, filterPostsByTitle, seeDisabledDraft, openDraft };

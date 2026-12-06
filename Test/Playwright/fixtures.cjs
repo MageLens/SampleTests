@@ -255,9 +255,12 @@ async function prepare () {
         const publishedPath = storefrontPath(base, postView.post_url);
         const tagPath = storefrontPath(base, tagView.tag_url);
         const taggedArticlePath = storefrontPath(base, taggedArticleView.post_url);
+        const adminUri = php('bin/magento', ['info:adminuri']).match(/^Admin URI: \/(\S+)$/m);
+        assert.ok(adminUri, 'Magento did not report the Admin URI.');
         return {
             Magefan_Blog: {
                 path,
+                admin: { path: storefrontPath(base, adminUri[1]) },
                 category: { title: categoryTitle },
                 published: { title: publishedTitle, body, path: publishedPath },
                 unrelated: { title: unrelatedTitle },
