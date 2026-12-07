@@ -243,6 +243,28 @@ async function prepare () {
             identifier: 'magelens-demo-unreleased-trail-guide', title: draftTitle, store_ids: [0],
             categories: [category], is_active: 0, content: '<p>This draft is private.</p>'
         });
+        const publicationTitle = 'How to pack a rain jacket (MageLens demo)';
+        const publicationBody = 'Keep a waterproof layer within easy reach.';
+        const publicationDraft = {
+            identifier: 'magelens-demo-pack-a-rain-jacket', title: publicationTitle, store_ids: [0],
+            categories: []
+        };
+        const publicationState = {
+            is_active: 0, publish_time: '2020-01-15 12:00:00', content: '<p>' + publicationBody + '</p>'
+        };
+        const publicationFields = { ...publicationDraft, ...publicationState };
+        let publication = findFixture(prefix, 'post', publicationDraft);
+        if (publication === undefined) {
+            publication = await findOrCreate('post', publicationFields);
+        } else {
+            // The editor can normalize the body and publish time on save.
+            const current = await adminBlogApi('post/' + publication);
+            if (Number(current.is_active) !== publicationState.is_active ||
+                current.publish_time !== publicationState.publish_time || current.content !== publicationState.content) {
+                await adminBlogApi('post/' + publication, publicationState, 'PUT');
+            }
+            assert.equal(findFixture(prefix, 'post', publicationFields), publication);
+        }
         const tagTitle = 'Hiking essentials (MageLens demo)';
         const tag = await findOrCreate('tag', {
             identifier: 'magelens-demo-hiking-essentials', title: tagTitle, store_ids: [0], is_active: 1
@@ -316,6 +338,8 @@ async function prepare () {
                 published: { title: publishedTitle, body, path: publishedPath },
                 unrelated: { title: unrelatedTitle },
                 draft: { title: draftTitle, path: storefrontPath(base, 'blog/post/view/id/' + draft) },
+                publication: { title: publicationTitle, body: publicationBody,
+                    path: storefrontPath(base, 'blog/post/view/id/' + publication) },
                 privateCategory: { path: storefrontPath(base, 'blog/category/view/id/' + privateCategory) },
                 search: { published: publishedSearch, draft: draftSearch },
                 tag: { title: tagTitle, path: tagPath },
