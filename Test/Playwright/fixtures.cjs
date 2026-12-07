@@ -245,21 +245,25 @@ async function prepare () {
         });
         const publicationTitle = 'How to pack a rain jacket (MageLens demo)';
         const publicationBody = 'Keep a waterproof layer within easy reach.';
-        const publicationFields = {
+        const publicationDraft = {
             identifier: 'magelens-demo-pack-a-rain-jacket', title: publicationTitle, store_ids: [0],
-            categories: [], publish_time: '2020-01-15 12:00:00', content: '<p>' + publicationBody + '</p>'
+            categories: []
         };
-        const publicationDraft = { ...publicationFields, is_active: 0 };
-        let publication = findFixture(prefix, 'post', publicationFields);
+        const publicationState = {
+            is_active: 0, publish_time: '2020-01-15 12:00:00', content: '<p>' + publicationBody + '</p>'
+        };
+        const publicationFields = { ...publicationDraft, ...publicationState };
+        let publication = findFixture(prefix, 'post', publicationDraft);
         if (publication === undefined) {
-            publication = await findOrCreate('post', publicationDraft);
+            publication = await findOrCreate('post', publicationFields);
         } else {
-            // Recover if an earlier run stopped while the test post was public.
-            const { is_active: active } = await adminBlogApi('post/' + publication);
-            if (Number(active) !== 0) {
-                await adminBlogApi('post/' + publication, { is_active: 0 }, 'PUT');
+            // The editor can normalize the body and publish time on save.
+            const current = await adminBlogApi('post/' + publication);
+            if (Number(current.is_active) !== publicationState.is_active ||
+                current.publish_time !== publicationState.publish_time || current.content !== publicationState.content) {
+                await adminBlogApi('post/' + publication, publicationState, 'PUT');
             }
-            assert.equal(findFixture(prefix, 'post', publicationDraft), publication);
+            assert.equal(findFixture(prefix, 'post', publicationFields), publication);
         }
         const tagTitle = 'Hiking essentials (MageLens demo)';
         const tag = await findOrCreate('tag', {
