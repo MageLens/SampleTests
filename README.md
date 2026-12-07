@@ -19,6 +19,8 @@ The specs describe the journeys. Each runner keeps locators and assertions in it
 
 The Blog Admin spec follows an editor through Content → Blog → Posts. The editor filters by the seeded draft's title and opens it. The journey checks that the grid shows **Disabled**, the editor's **Enable Post** switch is off, and the draft's direct storefront URL redirects readers to the blog.
 
+A second Admin journey publishes a separate seeded draft and opens the published article from the storefront blog. The editor takes it offline again and verifies that the direct storefront URL redirects to the blog. Run the browser suites sequentially when they share a shop. Rerun the seeder after an interrupted run to restore the publication draft.
+
 ## Run with native runners
 
 Use a disposable Magento or Mage-OS installation with Magefan Blog enabled, PHP and n98-magerun2. Set the connection details and the path to Chrome for Testing.

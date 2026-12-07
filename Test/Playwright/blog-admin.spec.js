@@ -4,9 +4,10 @@ const { test } = require('./runner.cjs');
 const { blog } = require('./helpers/blog/fixtures');
 const { signInToAdmin } = require('./helpers/admin/sign-in');
 const { openBlogPosts, filterPostsByTitle, seeDisabledDraft, openDraft } = require('./helpers/blog/admin/posts');
-const { seeUnpublishedDraft } = require('./helpers/blog/admin/post-editor');
-const { followDraftLink } = require('./helpers/blog/article');
-const { seeBlog } = require('./helpers/blog/home');
+const { seeUnpublishedDraft, savePostStatus } = require('./helpers/blog/admin/post-editor');
+const { followDraftLink, seeArticle } = require('./helpers/blog/article');
+const { openBlog, seeBlog } = require('./helpers/blog/home');
+const { readArticle } = require('./helpers/blog/listing');
 
 // Playwright traces record form input, including the Admin password.
 test.use({ trace: 'off' });
@@ -23,6 +24,28 @@ test.describe('Magefan Blog Admin', () => {
         await seeUnpublishedDraft(page, draft);
 
         await followDraftLink(page, draft);
+        await seeBlog(page);
+    });
+
+    test('lets an editor publish a draft and take it offline again', async ({ page, baseURL }) => {
+        const { admin, publication } = blog();
+
+        await signInToAdmin(page, baseURL, admin);
+        await openBlogPosts(page);
+        await filterPostsByTitle(page, publication.title);
+        await seeDisabledDraft(page, publication);
+        await openDraft(page, publication);
+        await seeUnpublishedDraft(page, publication);
+        await savePostStatus(page, true);
+
+        const editorUrl = page.url();
+        await openBlog(page);
+        await readArticle(page, publication);
+        await seeArticle(page, publication);
+
+        await page.goto(editorUrl);
+        await savePostStatus(page, false);
+        await followDraftLink(page, publication);
         await seeBlog(page);
     });
 });
