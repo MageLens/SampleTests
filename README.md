@@ -29,10 +29,11 @@ Use the MageLens commit in `magelens.commit` from the manifest. For example, wit
 
 ```bash
 revision=$(jq -er '.magelens.commit | select(test("^[a-f0-9]{40}$"))' demo-combination.json) &&
+  php_series=$(jq -er '.pins.qualificationPhp' demo-combination.json) &&
   git clone https://github.com/MageLens/MageLens.git magelens-demo &&
   git -C magelens-demo checkout --detach "$revision" &&
   cd magelens-demo/compose &&
-  ./install.sh --mageos --demo
+  ./install.sh --mageos --demo --php "$php_series"
 ```
 
 Add `--hyva` for Hyvä CSP and `--playwright` for Playwright. Follow **Prepare browser fixtures** in `docs/coverage.md` in that checkout, then run `./bin/run-coverage`. To reproduce the qualification's HTML audit journey, pass `-e SAMPLE_HTML_VALIDATION=1` to the fixture command. The installer and coverage logs print the resolved pins. Install a different combination in a separate project.
