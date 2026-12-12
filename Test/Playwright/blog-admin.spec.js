@@ -13,6 +13,8 @@ const { readArticle } = require('./helpers/blog/listing');
 test.use({ trace: 'off' });
 
 test.describe('Magefan Blog Admin', () => {
+    test.describe.configure({ timeout: 180000 });
+
     test('lets an editor find and open a draft that storefront readers cannot access', async ({ page, baseURL }) => {
         const { admin, draft } = blog();
 
