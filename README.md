@@ -60,4 +60,28 @@ The Admin spec requires the prepared credentials in the fixture file. Rerun `npm
 
 MageLens installs the selected variant and attaches its collectors. See its [browser fixture setup instructions](https://github.com/MageLens/MageLens/blob/HEAD/compose/docs/coverage.md#prepare-browser-fixtures) for running that variant’s seeder against a MageLens shop before coverage.
 
+### Audit a published blog post
+
+In a MageLens coverage run, the first storefront journey opens the seeded day-hike article from the blog listing and audits the detail page. MageLens requests the page again with the browser session and validates the response source before the browser can repair the markup. The native runner commands above still run the browser assertions. MageLens generates the HTML validation report. [MageLens HTML validation](https://github.com/MageLens/MageLens/blob/HEAD/compose/docs/coverage.md#html-validation)
+
+To see a deliberate failure, use a disposable MageLens demo shop with Luma or Hyvä CSP. From the installed MageLens project, prepare the fixtures with `SAMPLE_HTML_VALIDATION=1` in the PHP container, then start coverage. Set `variant=Cypress` for a Cypress installation.
+
+```bash
+set -o pipefail
+variant=Playwright
+MAGELENS_MAGERUN_PREPARE=1 ./bin/n98-magerun2 </dev/null
+shop=$(./bin/application-compose exec -T phpfpm bash /application/docker/php/base-url.sh --print)
+./bin/application-compose exec -T app cat /etc/nginx/certs/nginx.crt |
+  ./bin/application-compose exec -T -e MAGENTO_BASE_URL="$shop" -e MAGENTO_DB_HOST=db \
+    -e MAGENTO_CA_FILE=- -e SAMPLE_HTML_VALIDATION=1 \
+    -e SAMPLE_FIXTURES_FILE=/coverage/.demo-fixtures.json phpfpm \
+    node "/source/app/code/Magefan/Blog/Test/$variant/fixtures.cjs" --write &&
+  mv coverage/.demo-fixtures.json .runtime/demo-fixtures.json &&
+  ./bin/run-coverage
+```
+
+Open **Reports → HTML validation** in `coverage/index.html`, or open `coverage/html-validation/index.html` directly. The day-hike article body has no markup findings. The separate **HTML validation example (MageLens demo)** article shows `no-dup-attr` for the duplicate `class` on `#magelens-demo-invalid-html`, with the response line and column. The audit covers the whole page, so theme and extension markup can produce additional findings. Findings are also available in `coverage/html-validation/results.json` and do not fail either browser suite.
+
+Rerun the same seeder without `-e SAMPLE_HTML_VALIDATION=1` to unpublish the example and skip its journey on the next run.
+
 Follow the [contributor instructions](AGENTS.md) when changing fixture setup.

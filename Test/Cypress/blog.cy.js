@@ -17,6 +17,17 @@ describe('Magefan Blog', () => {
         openBlog();
         readArticle(published);
         seeArticle(published);
+        if (typeof cy.mageLensValidateHtml === 'function') cy.mageLensValidateHtml();
+    });
+
+    it('audits a published article with a duplicate HTML attribute', function () {
+        const { invalidMarkup } = blog();
+        if (!invalidMarkup) this.skip();
+
+        openBlog();
+        readArticle(invalidMarkup);
+        seeArticle(invalidMarkup);
+        if (typeof cy.mageLensValidateHtml === 'function') cy.mageLensValidateHtml();
     });
 
     it('filters category articles and keeps unpublished content private', () => {

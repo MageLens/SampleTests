@@ -304,6 +304,25 @@ async function prepare () {
             store_ids: [0], categories: [], is_active: 0, publish_time: '2016-04-16 12:00:00',
             content: '<p>This fitting guide is still being edited.</p>'
         });
+        const invalidMarkupBody = 'Check the fit before heading out.';
+        const invalidMarkupPost = {
+            identifier: 'magelens-demo-invalid-html', title: 'HTML validation example (MageLens demo)',
+            store_ids: [0], categories: [],
+            content: '<p id="magelens-demo-invalid-html" class="example" class="duplicate">' + invalidMarkupBody + '</p>'
+        };
+        const invalidMarkupEnabled = env.SAMPLE_HTML_VALIDATION === '1';
+        const invalidMarkupState = { is_active: Number(invalidMarkupEnabled) };
+        const invalidMarkupFields = { ...invalidMarkupPost, ...invalidMarkupState };
+        let invalidMarkupId = findFixture(prefix, 'post', invalidMarkupPost);
+        if (invalidMarkupId === undefined) {
+            if (invalidMarkupEnabled) invalidMarkupId = await findOrCreate('post', invalidMarkupFields);
+        } else {
+            const current = await adminBlogApi('post/' + invalidMarkupId);
+            if (Number(current.is_active) !== invalidMarkupState.is_active) {
+                await adminBlogApi('post/' + invalidMarkupId, invalidMarkupState, 'PUT');
+            }
+            assert.equal(findFixture(prefix, 'post', invalidMarkupFields), invalidMarkupId);
+        }
         const sidebarSettings = {
             'mfblog/sidebar/tag_claud/animated': '1',
             'mfblog/sidebar/tag_claud/cloud_height': '180',
@@ -330,12 +349,23 @@ async function prepare () {
         const publishedPath = storefrontPath(base, postView.post_url);
         const tagPath = storefrontPath(base, tagView.tag_url);
         const taggedArticlePath = storefrontPath(base, taggedArticleView.post_url);
+        let invalidMarkup;
+        if (invalidMarkupEnabled) {
+            const view = await blogApi(connection, 'post/view/' + invalidMarkupId + '/' + storeId);
+            const articlePath = storefrontPath(base, view.post_url);
+            const response = await request(connection, new URL(articlePath, base), 'GET');
+            assert.equal(response.status, 200, 'Could not open the invalid markup demo article.');
+            assert.ok(response.content.includes(invalidMarkupPost.content),
+                'The invalid markup example did not reach the storefront HTML source.');
+            invalidMarkup = { title: invalidMarkupPost.title, body: invalidMarkupBody, path: articlePath };
+        }
         return {
             Magefan_Blog: {
                 path,
                 admin,
                 category: { title: categoryTitle },
                 published: { title: publishedTitle, body, path: publishedPath },
+                ...(invalidMarkup && { invalidMarkup }),
                 unrelated: { title: unrelatedTitle },
                 draft: { title: draftTitle, path: storefrontPath(base, 'blog/post/view/id/' + draft) },
                 publication: { title: publicationTitle, body: publicationBody,
@@ -346,7 +376,8 @@ async function prepare () {
                 taggedArticle: { title: taggedArticleTitle, body: taggedArticleBody, path: taggedArticlePath },
                 archive,
                 warmupPaths: [path, storefrontPath(base, categoryView.category_url), publishedPath, tagPath,
-                    taggedArticlePath, storefrontPath(base, archivedPostView.post_url)]
+                    taggedArticlePath, storefrontPath(base, archivedPostView.post_url),
+                    ...(invalidMarkup ? [invalidMarkup.path] : [])]
             }
         };
     } finally {
