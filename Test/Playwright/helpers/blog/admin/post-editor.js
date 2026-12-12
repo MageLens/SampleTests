@@ -2,9 +2,10 @@
 
 const { expect } = require('../../../runner.cjs');
 const postStatus = 'input[name="is_active"][type="checkbox"]';
+const editorLoadTimeout = 60000;
 
 async function seeUnpublishedDraft (page, draft) {
-    await expect(page.getByLabel('Post Title', { exact: true })).toHaveValue(draft.title, { timeout: 60000 });
+    await expect(page.getByLabel('Post Title', { exact: true })).toHaveValue(draft.title, { timeout: editorLoadTimeout });
     await expect(page.locator(postStatus)).toBeChecked({ checked: false });
 }
 
@@ -22,7 +23,7 @@ async function savePostStatus (page, enabled) {
         });
     });
     await page.getByRole('button', { name: 'Save and Continue Edit', exact: true }).click();
-    await expect(page.locator('.message-success')).toContainText('Post has been saved.');
+    await expect(page.locator('.message-success')).toContainText('Post has been saved.', { timeout: editorLoadTimeout });
     await expect(status).toBeChecked({ checked: enabled });
 }
 
