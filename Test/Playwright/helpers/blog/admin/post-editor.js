@@ -22,9 +22,21 @@ async function savePostStatus (page, enabled) {
             return editor && (!editor.pageBuilder || editor.pageBuilder.isStageReady());
         });
     });
-    await page.getByRole('button', { name: 'Save and Continue Edit', exact: true }).click();
-    await expect(page.locator('.message-success')).toContainText('Post has been saved.', { timeout: editorLoadTimeout });
-    await expect(status).toBeChecked({ checked: enabled });
+    const [editorResponse] = await Promise.all([
+        page.waitForResponse(response => {
+            const save = response.request().redirectedFrom();
+            return save?.method() === 'POST' && new URL(save.url()).pathname.includes('/blog/post/save/') &&
+                new URL(response.url()).pathname.includes('/blog/post/edit/');
+        }, { timeout: editorLoadTimeout }),
+        page.getByRole('button', { name: 'Save and Continue Edit', exact: true }).click()
+    ]);
+    expect(editorResponse.ok(), 'Save returned to the Blog post editor').toBe(true);
+    await expect(status).toBeChecked({ checked: enabled, timeout: editorLoadTimeout });
+    await expect(page.locator('.message-error')).toHaveCount(0);
+
+    // Reopen the editor so the switch must reflect the persisted value.
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await expect(status).toBeChecked({ checked: enabled, timeout: editorLoadTimeout });
 }
 
 module.exports = { seeUnpublishedDraft, savePostStatus };
