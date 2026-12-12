@@ -1,0 +1,83 @@
+#!/usr/bin/env bash
+# Copyright (c)  MageLens
+
+set -euo pipefail
+
+fail() { printf '%s\n' "$*" >&2; exit 1; }
+
+samples_repo=MageLens/SampleTests
+magelens_repo=MageLens/MageLens
+run=${1:-}
+[[ $# == 1 && "$run" =~ ^[1-9][0-9]*$ ]] || fail 'Usage: scripts/release-demo MAGE_LENS_DEMO_RUN_ID'
+work=$(mktemp -d)
+trap 'rm -r -- "$work"' EXIT
+
+gh api "repos/$magelens_repo/actions/runs/$run" > "$work/run.json"
+jq -e --arg repository "$magelens_repo" '
+    .repository.full_name == $repository and .head_repository.full_name == $repository and
+    .path == ".github/workflows/demo-reports.yml" and .event == "push" and
+    (.head_branch | startswith("demo-qualification/")) and
+    .status == "completed" and .conclusion == "success"
+' "$work/run.json" >/dev/null || fail "MageLens run $run is not a successful demo qualification push."
+revision=$(jq -er '.head_sha | select(test("^[a-f0-9]{40}$"))' "$work/run.json")
+attempt=$(jq -er '.run_attempt | select(type == "number" and . >= 1)' "$work/run.json")
+gh api "repos/$magelens_repo/contents/compose/docker/demo.lock.json?ref=$revision" --jq .content |
+    base64 --decode > "$work/demo.lock.json"
+tag=$(jq -er '.samples.tag | select(test("^v[0-9]+\\.[0-9]+\\.[0-9]+$"))' "$work/demo.lock.json")
+samples=$(jq -er --arg repository "$samples_repo" '
+    select(.schema == 1 and .samples.repository == $repository) |
+    .samples.commit | select(test("^[a-f0-9]{40}$"))
+' "$work/demo.lock.json")
+
+gh run download "$run" --repo "$magelens_repo" --pattern "demo-report-*-attempt-$attempt" --dir "$work"
+cases=(luma-cypress luma-playwright hyva-cypress hyva-playwright)
+reports=()
+for case_name in "${cases[@]}"; do
+    theme=${case_name%-*}
+    runner=${case_name#*-}
+    report="$work/demo-report-$case_name-attempt-$attempt/demo-result.json"
+    [[ -s "$report" ]] || fail "Missing demo report for $case_name from attempt $attempt."
+    jq -e --arg revision "$revision" --arg repository "$magelens_repo" --arg theme "$theme" --arg runner "$runner" \
+      --slurpfile pins "$work/demo.lock.json" '
+        .commit == $revision and .theme == $theme and .runner == $runner and
+        .revisions == {magelens: {repository: $repository, commit: $revision}, pins: $pins[0]} and
+        ([.tests[].title] | sort) == $pins[0].journeys and all(.tests[]; .status == "passed")
+      ' "$report" >/dev/null || fail "The $case_name demo report does not match the pins or has incomplete journeys."
+    reports+=("$report")
+done
+
+# Retain a commit from the reviewed MageLens history and a sample commit from main.
+magelens_branch=$(gh api "repos/$magelens_repo" --jq .default_branch)
+magelens_ref=$(jq -rn --arg branch "$magelens_branch" '$branch | @uri')
+magelens_behind=$(gh api "repos/$magelens_repo/compare/$revision...${magelens_ref}" --jq .behind_by)
+if [[ "$magelens_behind" != 0 && "$magelens_branch" != main ]]; then
+    magelens_behind=$(gh api "repos/$magelens_repo/compare/$revision...main" --jq .behind_by)
+fi
+[[ "$magelens_behind" == 0 ]] || fail "MageLens commit $revision must be part of main or $magelens_branch before publishing."
+samples_behind=$(gh api "repos/$samples_repo/compare/$samples...main" --jq .behind_by)
+[[ "$samples_behind" == 0 ]] || fail "SampleTests commit $samples must be merged into main before publishing."
+
+jq -s --arg run "$run" --argjson attempt "$attempt" '
+    .[0].revisions + {
+        qualification: {
+            run: $run,
+            attempt: $attempt,
+            cases: map({theme, runner, browser, passed: (.tests | length)})
+        }
+    }
+' "${reports[@]}" > "$work/demo-combination.json"
+
+if gh release view "$tag" --repo "$samples_repo" >/dev/null 2>&1; then
+    fail "SampleTests $tag already has a release. Use a new version for a different demo combination."
+fi
+refs=$(git ls-remote --tags "https://github.com/$samples_repo.git" "refs/tags/$tag" "refs/tags/$tag^{}")
+resolved=$(awk 'NR == 1 { commit = $1 } /\^\{\}$/ { commit = $1 } END { print commit }' <<< "$refs")
+if [[ -z "$resolved" ]]; then
+    gh api --method POST "repos/$samples_repo/git/refs" -f ref="refs/tags/$tag" -f sha="$samples" >/dev/null
+else
+    [[ "$resolved" == "$samples" ]] || fail "Existing SampleTests tag $tag resolves to $resolved, expected $samples."
+fi
+printf 'Qualified SampleTests commit `%s` with [MageLens at `%s`](https://github.com/%s/commit/%s). The attached manifest records the exact Blog and companion revisions and all four demo results. [Qualification run](https://github.com/%s/actions/runs/%s)\n' \
+    "$samples" "$revision" "$magelens_repo" "$revision" "$magelens_repo" "$run" > "$work/notes.md"
+gh release create "$tag" "$work/demo-combination.json" --repo "$samples_repo" \
+    --verify-tag --title "SampleTests $tag" --notes-file "$work/notes.md"

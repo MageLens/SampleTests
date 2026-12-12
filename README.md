@@ -21,6 +21,28 @@ The Blog Admin spec follows an editor through Content → Blog → Posts. The ed
 
 A second Admin journey publishes a separate seeded draft and opens the published article from the storefront blog. The editor takes it offline again and verifies that the direct storefront URL redirects to the blog. Run the browser suites sequentially when they share a shop. Rerun the seeder after an interrupted run to restore the publication draft.
 
+## Reproduce a released demo
+
+Choose a [SampleTests release](https://github.com/MageLens/SampleTests/releases) and download its `demo-combination.json`. The manifest identifies the exact MageLens commit, SampleTests tag and commit, Magefan Blog version and commit, and companion module versions and commits. It also links the four-case qualification through its run ID.
+
+Use the MageLens commit in `magelens.commit` from the manifest. For example, with the manifest in the current directory:
+
+```bash
+revision=$(jq -er .magelens.commit demo-combination.json)
+git clone https://github.com/MageLens/MageLens.git magelens-demo
+git -C magelens-demo checkout --detach "$revision"
+cd magelens-demo/compose
+./install.sh --mageos --demo
+```
+
+Add `--hyva` for Hyvä CSP and `--playwright` for Playwright. Follow **Prepare browser fixtures** in `docs/coverage.md` in that checkout, then run `./bin/run-coverage`. To reproduce the qualification's HTML audit journey, pass `-e SAMPLE_HTML_VALIDATION=1` to the fixture command. The installer and coverage logs print the resolved pins. Install a different combination in a separate project.
+
+## Qualify and publish a new combination
+
+1. Merge the reviewed sample changes into SampleTests `main`. Open a MageLens PR updating `compose/docker/demo.lock.json` with the next SampleTests tag, its exact commit and expected journeys. Review any Blog and companion version changes with their commit SHAs.
+2. Push the exact MageLens candidate to a `demo-qualification/*` branch to run **Prepare demo reports**. Its four Mage-OS jobs install with `--demo`, prepare and verify fixtures, run all sample journeys, and attach reports with the installed revisions. Use a fresh run for a changed candidate. Keep the qualified commit in MageLens history when merging the reviewed pin.
+3. With the GitHub CLI authenticated to read MageLens Actions artifacts and publish SampleTests releases, run `./scripts/release-demo RUN_ID`. It checks all four reports from the same successful attempt, verifies both commits are in reviewed branch history, and publishes the release with `demo-combination.json`. Keep published tags and their manifests fixed.
+
 ## Run with native runners
 
 Use a disposable Magento or Mage-OS installation with Magefan Blog enabled, PHP and n98-magerun2. Set the connection details and the path to Chrome for Testing.
