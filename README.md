@@ -82,6 +82,6 @@ shop=$(./bin/application-compose exec -T phpfpm bash /application/docker/php/bas
 
 Open **Reports → HTML validation** in `coverage/index.html`, or open `coverage/html-validation/index.html` directly. The day-hike article body has no markup findings. The separate **HTML validation example (MageLens demo)** article shows `no-dup-attr` for the duplicate `class` on `#magelens-demo-invalid-html`, with the response line and column. The audit covers the whole page, so theme and extension markup can produce additional findings. Findings are also available in `coverage/html-validation/results.json` and do not fail either browser suite.
 
-Rerun the same seeder without `-e SAMPLE_HTML_VALIDATION=1` to unpublish the example and skip its journey on the next run.
+Rerun the same seeder without `-e SAMPLE_HTML_VALIDATION=1` to unpublish the example and skip its journey on the next run. If an editor saved changes to the article body, restore the original markup from the seeder before enabling the example again.
 
 Follow the [contributor instructions](AGENTS.md) when changing fixture setup.

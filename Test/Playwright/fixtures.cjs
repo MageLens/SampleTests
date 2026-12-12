@@ -307,17 +307,24 @@ async function prepare () {
         const invalidMarkupBody = 'Check the fit before heading out.';
         const invalidMarkupPost = {
             identifier: 'magelens-demo-invalid-html', title: 'HTML validation example (MageLens demo)',
-            store_ids: [0], categories: [],
-            content: '<p id="magelens-demo-invalid-html" class="example" class="duplicate">' + invalidMarkupBody + '</p>'
+            store_ids: [0], categories: []
         };
+        const invalidMarkupContent = '<p id="magelens-demo-invalid-html" class="example" class="duplicate">' + invalidMarkupBody + '</p>';
         const invalidMarkupEnabled = env.SAMPLE_HTML_VALIDATION === '1';
         const invalidMarkupState = { is_active: Number(invalidMarkupEnabled) };
-        const invalidMarkupFields = { ...invalidMarkupPost, ...invalidMarkupState };
+        const invalidMarkupFields = {
+            ...invalidMarkupPost, ...invalidMarkupState,
+            ...(invalidMarkupEnabled && { content: invalidMarkupContent })
+        };
         let invalidMarkupId = findFixture(prefix, 'post', invalidMarkupPost);
         if (invalidMarkupId === undefined) {
             if (invalidMarkupEnabled) invalidMarkupId = await findOrCreate('post', invalidMarkupFields);
         } else {
             const current = await adminBlogApi('post/' + invalidMarkupId);
+            if (invalidMarkupEnabled) {
+                assert.equal(current.content, invalidMarkupContent,
+                    'Restore the original duplicate-class markup before enabling the HTML validation example.');
+            }
             if (Number(current.is_active) !== invalidMarkupState.is_active) {
                 await adminBlogApi('post/' + invalidMarkupId, invalidMarkupState, 'PUT');
             }
@@ -355,7 +362,7 @@ async function prepare () {
             const articlePath = storefrontPath(base, view.post_url);
             const response = await request(connection, new URL(articlePath, base), 'GET');
             assert.equal(response.status, 200, 'Could not open the invalid markup demo article.');
-            assert.ok(response.content.includes(invalidMarkupPost.content),
+            assert.ok(response.content.includes(invalidMarkupContent),
                 'The invalid markup example did not reach the storefront HTML source.');
             invalidMarkup = { title: invalidMarkupPost.title, body: invalidMarkupBody, path: articlePath };
         }
