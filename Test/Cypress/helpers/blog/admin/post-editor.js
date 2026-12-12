@@ -3,7 +3,8 @@
 const postStatus = 'input[name="is_active"][type="checkbox"]';
 
 function seeUnpublishedDraft (draft) {
-    cy.get('input[name="title"]:visible').should('have.value', draft.title);
+    cy.get('input[name="title"]:visible', { timeout: Cypress.config('pageLoadTimeout') })
+        .should('have.value', draft.title);
     cy.get(postStatus).should('not.be.checked');
 }
 

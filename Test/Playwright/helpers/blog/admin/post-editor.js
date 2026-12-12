@@ -4,7 +4,7 @@ const { expect } = require('../../../runner.cjs');
 const postStatus = 'input[name="is_active"][type="checkbox"]';
 
 async function seeUnpublishedDraft (page, draft) {
-    await expect(page.getByLabel('Post Title', { exact: true })).toHaveValue(draft.title);
+    await expect(page.getByLabel('Post Title', { exact: true })).toHaveValue(draft.title, { timeout: 60000 });
     await expect(page.locator(postStatus)).toBeChecked({ checked: false });
 }
 

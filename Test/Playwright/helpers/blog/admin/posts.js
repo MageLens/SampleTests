@@ -25,7 +25,14 @@ async function seeDisabledDraft (page, draft) {
 }
 
 async function openDraft (page, draft) {
-    await page.locator(postTitles).filter({ hasText: draft.title }).click();
+    const post = page.locator(postTitles).filter({ hasText: draft.title });
+    // The grid binds row clicks after replacing the filtered HTML.
+    await expect.poll(() => post.evaluate(cell => {
+        const win = cell.ownerDocument.defaultView;
+        const grid = win.jQuery('#mfBlogPostGrid').data('gridObject');
+        return grid?.rows?.includes(cell.closest('tr'));
+    }), { message: 'post row is initialized' }).toBe(true);
+    await post.click();
 }
 
 module.exports = { openBlogPosts, filterPostsByTitle, seeDisabledDraft, openDraft };
