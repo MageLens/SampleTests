@@ -36,7 +36,7 @@ for case_name in "${cases[@]}"; do
     theme=${case_name%-*}
     runner=${case_name#*-}
     report="$work/demo-report-$case_name-attempt-$attempt/demo-result.json"
-    [[ -s "$report" ]] || fail "Missing demo report for $case_name from attempt $attempt."
+    [[ -s "$report" ]] || fail "Missing demo report for $case_name from attempt $attempt. Re-run all jobs for this qualification."
     jq -e --arg revision "$revision" --arg repository "$magelens_repo" --arg theme "$theme" --arg runner "$runner" \
       --slurpfile pins "$work/demo.lock.json" '
         .commit == $revision and .theme == $theme and .runner == $runner and
@@ -67,9 +67,18 @@ jq -s --arg run "$run" --argjson attempt "$attempt" '
     }
 ' "${reports[@]}" > "$work/demo-combination.json"
 
-if gh release view "$tag" --repo "$samples_repo" >/dev/null 2>&1; then
-    fail "SampleTests $tag already has a release. Use a new version for a different demo combination."
+printf 'Qualified SampleTests commit `%s` with [MageLens at `%s`](https://github.com/%s/commit/%s). The attached manifest records the exact Blog and companion revisions and all four demo results. [Qualification run](https://github.com/%s/actions/runs/%s)\n' \
+    "$samples" "$revision" "$magelens_repo" "$revision" "$magelens_repo" "$run" > "$work/notes.md"
+
+draft=''
+if release=$(gh release view "$tag" --repo "$samples_repo" --json isDraft,body,assets 2>/dev/null); then
+    jq -e '.isDraft == true' <<< "$release" >/dev/null ||
+        fail "SampleTests $tag is already published. Use a new version for a different demo combination."
+    [[ "$(jq -r .body <<< "$release")" == "$(cat "$work/notes.md")" ]] ||
+        fail "SampleTests $tag has a draft with different release notes. Resume it using its original qualification run."
+    draft=$release
 fi
+
 refs=$(git ls-remote --tags "https://github.com/$samples_repo.git" "refs/tags/$tag" "refs/tags/$tag^{}")
 resolved=$(awk 'NR == 1 { commit = $1 } /\^\{\}$/ { commit = $1 } END { print commit }' <<< "$refs")
 if [[ -z "$resolved" ]]; then
@@ -77,7 +86,24 @@ if [[ -z "$resolved" ]]; then
 else
     [[ "$resolved" == "$samples" ]] || fail "Existing SampleTests tag $tag resolves to $resolved, expected $samples."
 fi
-printf 'Qualified SampleTests commit `%s` with [MageLens at `%s`](https://github.com/%s/commit/%s). The attached manifest records the exact Blog and companion revisions and all four demo results. [Qualification run](https://github.com/%s/actions/runs/%s)\n' \
-    "$samples" "$revision" "$magelens_repo" "$revision" "$magelens_repo" "$run" > "$work/notes.md"
-gh release create "$tag" "$work/demo-combination.json" --repo "$samples_repo" \
-    --verify-tag --title "SampleTests $tag" --notes-file "$work/notes.md"
+
+asset_state=''
+if [[ -z "$draft" ]]; then
+    gh release create "$tag" --repo "$samples_repo" --verify-tag --draft \
+        --title "SampleTests $tag" --notes-file "$work/notes.md"
+else
+    printf 'Resuming draft SampleTests %s.\n' "$tag"
+    asset_state=$(jq -r '.assets[] | select(.name == "demo-combination.json") | .state' <<< "$draft")
+fi
+
+case "$asset_state" in
+    '') gh release upload "$tag" "$work/demo-combination.json" --repo "$samples_repo" ;;
+    starter) gh release upload "$tag" "$work/demo-combination.json" --repo "$samples_repo" --clobber ;;
+    uploaded)
+        gh release download "$tag" --repo "$samples_repo" --pattern demo-combination.json --output "$work/existing.json"
+        cmp -s "$work/demo-combination.json" "$work/existing.json" ||
+            fail "The manifest already uploaded to draft $tag differs from this qualification attempt."
+        ;;
+    *) fail "Cannot resume draft $tag with demo-combination.json in state $asset_state." ;;
+esac
+gh release edit "$tag" --repo "$samples_repo" --draft=false
