@@ -233,6 +233,7 @@ async function prepare (journey, client) {
     }
     const sidebarSettings = {};
     if (journey === 'tagCloud') {
+        sidebarSettings['mfblog/sidebar/tag_claud/enabled'] = '1';
         sidebarSettings['mfblog/sidebar/tag_claud/animated'] = '1';
         sidebarSettings['mfblog/sidebar/tag_claud/cloud_height'] = '180';
     }

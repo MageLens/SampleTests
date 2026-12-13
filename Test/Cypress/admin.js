@@ -2,9 +2,8 @@
 
 const { prepare, check } = require('./prepare');
 
-// The disposable demo already has an editor. Sign in and verify access before
-// each journey. Use Admin web endpoints for data missing from the REST lists.
-async function prepareDemo (journey, base, send) {
+// Use the disposable shop's existing administrator when only HTTP is available.
+async function prepareBlogViaAdmin (journey, base, send) {
     const admin = { path: '/admin', username: 'application', password: 'ApplicationOnly123456!' };
 
     async function page (url, fields) {
@@ -30,13 +29,13 @@ async function prepareDemo (journey, base, send) {
     const links = [...home.matchAll(/href="([^"]+)"/g)].map(match => match[1]);
     function link (part) {
         const href = links.find(url => url.includes(part));
-        check(href, 'Demo editor could not open ' + part + '.');
+        check(href, 'Blog editor could not open ' + part + '.');
         return new URL(href, base);
     }
 
     const auth = await send(new URL('rest/V1/integration/admin/token', base), 'POST',
         { 'Content-Type': 'application/json' }, JSON.stringify({ username: admin.username, password: admin.password }));
-    check(auth.status === 200, 'Could not authenticate with the demo Blog API.');
+    check(auth.status === 200, 'Could not authenticate with the Blog API.');
     const token = JSON.parse(auth.content);
     check(typeof token === 'string' && token.length, 'Missing Blog API token.');
 
@@ -45,17 +44,28 @@ async function prepareDemo (journey, base, send) {
     async function find (entity, fields, api) {
         const url = link('/blog/' + entity + '/index/');
         url.searchParams.set('filter[display_type]', fields.identifier);
-        const html = await page(url);
-        check(html.includes('data-column="display_type"'), 'Missing Blog ' + entity + ' grid.');
+        // Magento filters by substring. Check every page for exact matches,
+        // including duplicates after the first match.
         const ids = [];
-        for (const [row] of html.matchAll(/<tr data-role="row"[^>]*>[\s\S]*?<\/tr>/g)) {
-            const key = row.match(/<td data-column="display_type"[^>]*>\s*([^<]+)<\/td>/)?.[1].trim();
-            if (key?.toLowerCase() !== fields.identifier) continue;
-            const id = row.match(/<td data-column="id"[^>]*>\s*(\d+)\s*<\/td>/)?.[1];
-            check(id, 'Missing ID for ' + key + '.');
-            ids.push(Number(id));
+        let pages = 1;
+        for (let number = 1; number <= pages; number++) {
+            url.searchParams.set('page', number);
+            const html = await page(url);
+            check(html.includes('data-column="display_type"'), 'Missing Blog ' + entity + ' grid.');
+            const current = html.match(/<input[^>]*id="[^"]+_page-current"[^>]*value="(\d+)"/)?.[1];
+            const last = html.match(/<label[^>]*for="[^"]+_page-current"[^>]*>[^<]*<span>(\d+)<\/span>/)?.[1];
+            if (number === 1) pages = Number(last);
+            check(Number(current) === number && pages >= number && Number(last) === pages,
+                'Could not verify Blog ' + entity + ' grid page ' + number + '.');
+            for (const [row] of html.matchAll(/<tr data-role="row"[^>]*>[\s\S]*?<\/tr>/g)) {
+                const key = row.match(/<td data-column="display_type"[^>]*>\s*([^<]+)<\/td>/)?.[1].trim();
+                if (key?.toLowerCase() !== fields.identifier) continue;
+                const id = row.match(/<td data-column="id"[^>]*>\s*(\d+)\s*<\/td>/)?.[1];
+                check(id, 'Missing ID for ' + key + '.');
+                ids.push(Number(id));
+            }
         }
-        check(ids.length <= 1, 'Multiple records use demo key ' + fields.identifier + '.');
+        check(ids.length <= 1, 'Multiple records use Blog URL key ' + fields.identifier + '.');
         if (!ids.length) return undefined;
         const record = await api(entity + '/' + ids[0]);
         for (const [name, value] of Object.entries(fields)) {
@@ -63,7 +73,7 @@ async function prepareDemo (journey, base, send) {
             const matches = Array.isArray(value)
                 ? Array.isArray(actual) && actual.map(Number).join() === value.join()
                 : String(actual) === String(value);
-            check(matches, 'Existing record differs from demo fixture ' + fields.identifier + ' (' + name + ').');
+            check(matches, 'Existing record differs from Blog fixture ' + fields.identifier + ' (' + name + ').');
         }
         return ids[0];
     }
@@ -102,4 +112,4 @@ async function prepareDemo (journey, base, send) {
     });
 }
 
-module.exports = { prepareDemo };
+module.exports = { prepareBlogViaAdmin };

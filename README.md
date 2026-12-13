@@ -4,29 +4,11 @@
 
 `./install.sh --demo` in [MageLens](https://github.com/MageLens/MageLens) installs [Magefan Blog](https://github.com/magefan/module-blog) and these tests.
 
-Both Cypress and Playwright run 11 journeys by default on Luma and Hyvä CSP. Nine exercise the storefront and two exercise Blog Admin.
-
-1. A reader opens a published article from the blog and sees its heading and body.
-2. A reader opens a category and sees its published article. The category excludes an unrelated article and a draft. Direct links to the draft and an unpublished category return the reader to the blog.
-3. A reader searches for a phrase in an article's body. The results link to the matching article and exclude an unrelated published article.
-4. A reader searches for a phrase that appears only in a draft and sees the empty results message.
-5. A reader follows an article's tag to discover a second published article. The tag listing excludes an untagged article and a draft with the same tag.
-6. A reader opens a monthly archive and reads an article published that month. The listing excludes a draft from the same month and a published article from a different month.
-7. The animated tag cloud draws on the blog sidebar and includes the seeded topic's link.
-8. The RSS feed linked from the blog sidebar includes the published article's storefront URL and excludes the draft.
-9. A reader opens the HTML validation example. The article deliberately contains a duplicate `class` attribute for the MageLens audit.
-
-The specs describe the journeys. Each runner keeps locators and assertions in its own `helpers/blog/` directory, with modules for the home page, article listings, articles, categories, search, tags, archives, and the RSS feed.
-
-The Blog Admin spec follows an editor through Content → Blog → Posts. The editor filters by the seeded draft's title and opens it. The journey checks that the grid shows **Disabled**, the editor's **Enable Post** switch is off, and the draft's direct storefront URL redirects readers to the blog.
-
-A second Admin journey publishes a separate seeded draft and opens the published article from the storefront blog. The editor takes it offline again and verifies that the direct storefront URL redirects to the blog.
+The [Cypress](Test/Cypress) and [Playwright](Test/Playwright) specs cover the storefront and Blog Admin on Luma and Hyvä CSP. Each test prepares and verifies its own data before navigating. Selecting the published article test creates just that article. No fixture file or separate setup command is required.
 
 ## Run with native runners
 
 Use a disposable Magento or Mage-OS shop with Magefan Blog enabled, the default English monthly archive widget, PHP, n98-magerun2 and Chrome for Testing. The Admin journeys require password-based sign-in. They create or reuse an editor account with fixed demo credentials. Use these tests only on a disposable shop.
-
-Each test prepares and verifies its own data before navigating. For example, selecting the first test creates just the day-hike article. The category and tag tests add their links when needed. Only the tag cloud and RSS tests configure their respective widgets. No fixture file or separate setup command is required.
 
 Set the connection details for the local installation. The database host must match Magento’s configured host.
 
@@ -70,10 +52,6 @@ Rerun the same command after an interruption. The publication test restores its 
 
 Matching records are reused. If setup reports a duplicate identifier or a conflicting record, inspect that record on the disposable shop. Move the conflicting record to another identifier or restore the expected sample content before retrying. The HTML audit checks the original duplicate attribute in the storefront response and fails setup if an editor removed it.
 
-### Check isolation
-
-From the repository root, run `node scripts/verify-isolation.cjs Playwright` or `node scripts/verify-isolation.cjs Cypress` after installing the chosen runner’s dependencies. Use a fresh disposable shop for each check. The check runs the published article test twice in a temporary project and verifies that the same article is reused and no other sample records appear. It leaves the article in the shop.
-
 ## Release SampleTests
 
 Run the suites with their native runners and merge the reviewed changes into SampleTests `main`. From a clone with `origin` pointing to `MageLens/SampleTests`, use Git and the GitHub CLI with write access to SampleTests. Choose a new version and replace `REVIEWED_COMMIT_SHA` with the full SHA of the reviewed commit on `main`.
@@ -94,9 +72,7 @@ Once the release is published, MageLens can pin the tag and its exact commit in 
 
 ## Collect coverage with MageLens
 
-The installed tests prepare the same records as the native tests. They use the disposable demo’s default `application` account for setup and the editor journeys. The demo browser container has no PHP CLI, so the tests use the Magefan Blog REST API, the Blog Admin grid to find drafts and the Admin configuration form for sidebar settings. Use this mode only on a disposable MageLens demo with its default Admin path and credentials.
-
-Playwright makes setup requests in separate API contexts. Cypress clears the coverage cookies for setup, then restores the current test’s coverage session before navigation. Both runners pass the verified records directly to the journey. There is no sample data file to provide or refresh.
+In a disposable MageLens installation, tests use the shop's default Admin account and path for HTTP setup. Both runners reject imported shops before automatic sign-in. Setup requests run separately from the browser journey.
 
 ### HTML validation
 

@@ -12,22 +12,22 @@ const { browseArchive, seeArchive } = require('./helpers/blog/archive');
 const { seePublishedArticleInFeed } = require('./helpers/blog/feed');
 
 test.describe('Magefan Blog', () => {
-    test('lets a reader open a published article from the blog', async ({ page, mageLensValidateHtml }) => {
+    test('lets a reader open a published article from the blog', async ({ page, validateHtml }) => {
         const { path, published } = await blog('article');
 
         await openBlog(page, path);
         await readArticle(page, published);
         await seeArticle(page, published);
-        await mageLensValidateHtml?.(page);
+        await validateHtml?.(page);
     });
 
-    test('audits a published article with a duplicate HTML attribute', async ({ page, mageLensValidateHtml }) => {
+    test('audits a published article with a duplicate HTML attribute', async ({ page, validateHtml }) => {
         const { path, invalidMarkup } = await blog('htmlAudit');
 
         await openBlog(page, path);
         await readArticle(page, invalidMarkup);
         await seeArticle(page, invalidMarkup);
-        await mageLensValidateHtml?.(page);
+        await validateHtml?.(page);
     });
 
     test('filters category articles and keeps unpublished content private', async ({ page }) => {

@@ -5,6 +5,7 @@ const { defineConfig } = require('cypress');
 
 module.exports = defineConfig({
     video: false,
+    expose: { blogFixtureTask: true },
     viewportWidth: 1100,
     viewportHeight: 900,
     defaultCommandTimeout: 15000,
