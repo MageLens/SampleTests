@@ -1,6 +1,6 @@
 // Copyright (c)  MageLens
 
-const { blog } = require('./helpers/blog/fixtures');
+const { withBlog } = require('./helpers/blog/fixtures');
 const { signInToAdmin } = require('./helpers/admin/sign-in');
 const { openBlogPosts, filterPostsByTitle, seeDisabledDraft, openDraft } = require('./helpers/blog/admin/posts');
 const { seeUnpublishedDraft, savePostStatus } = require('./helpers/blog/admin/post-editor');
@@ -9,9 +9,9 @@ const { openBlog, seeBlog } = require('./helpers/blog/home');
 const { readArticle } = require('./helpers/blog/listing');
 
 describe('Magefan Blog Admin', () => {
-    it('lets an editor find and open a draft that storefront readers cannot access', () => {
-        const { admin, draft } = blog();
-
+    it('lets an editor find and open a draft that storefront readers cannot access', withBlog('editor', ({
+        path, admin, draft
+    }) => {
         signInToAdmin(admin);
         openBlogPosts();
         filterPostsByTitle(draft.title);
@@ -20,12 +20,10 @@ describe('Magefan Blog Admin', () => {
         seeUnpublishedDraft(draft);
 
         followDraftLink(draft);
-        seeBlog();
-    });
+        seeBlog(path);
+    }));
 
-    it('lets an editor publish a draft and take it offline again', () => {
-        const { admin, publication } = blog();
-
+    it('lets an editor publish a draft and take it offline again', withBlog('publication', ({ path, admin, publication }) => {
         // Chrome can reject the Admin theme's navigation animation inside Cypress's frame.
         cy.on('uncaught:exception', (error, _runnable, promise) => {
             if (promise && error.message.includes(
@@ -44,14 +42,14 @@ describe('Magefan Blog Admin', () => {
         savePostStatus(true);
 
         cy.location('pathname').then(editorPath => {
-            openBlog();
+            openBlog(path);
             readArticle(publication);
             seeArticle(publication);
 
             cy.visit(editorPath);
             savePostStatus(false);
             followDraftLink(publication);
-            seeBlog();
+            seeBlog(path);
         });
-    });
+    }));
 });

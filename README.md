@@ -4,7 +4,7 @@
 
 `./install.sh --demo` in [MageLens](https://github.com/MageLens/MageLens) installs [Magefan Blog](https://github.com/magefan/module-blog) and these tests.
 
-Both Cypress and Playwright run the same eight storefront journeys on Luma and Hyvä CSP.
+Both Cypress and Playwright run 11 journeys by default on Luma and Hyvä CSP. Nine exercise the storefront and two exercise Blog Admin.
 
 1. A reader opens a published article from the blog and sees its heading and body.
 2. A reader opens a category and sees its published article. The category excludes an unrelated article and a draft. Direct links to the draft and an unpublished category return the reader to the blog.
@@ -14,18 +14,21 @@ Both Cypress and Playwright run the same eight storefront journeys on Luma and H
 6. A reader opens a monthly archive and reads an article published that month. The listing excludes a draft from the same month and a published article from a different month.
 7. The animated tag cloud draws on the blog sidebar and includes the seeded topic's link.
 8. The RSS feed linked from the blog sidebar includes the published article's storefront URL and excludes the draft.
+9. A reader opens the HTML validation example. The article deliberately contains a duplicate `class` attribute for the MageLens audit.
 
 The specs describe the journeys. Each runner keeps locators and assertions in its own `helpers/blog/` directory, with modules for the home page, article listings, articles, categories, search, tags, archives, and the RSS feed.
 
 The Blog Admin spec follows an editor through Content → Blog → Posts. The editor filters by the seeded draft's title and opens it. The journey checks that the grid shows **Disabled**, the editor's **Enable Post** switch is off, and the draft's direct storefront URL redirects readers to the blog.
 
-A second Admin journey publishes a separate seeded draft and opens the published article from the storefront blog. The editor takes it offline again and verifies that the direct storefront URL redirects to the blog. Run the browser suites sequentially when they share a shop. Rerun the seeder after an interrupted run to restore the publication draft.
+A second Admin journey publishes a separate seeded draft and opens the published article from the storefront blog. The editor takes it offline again and verifies that the direct storefront URL redirects to the blog.
 
 ## Run with native runners
 
-Use a disposable Magento or Mage-OS installation with Magefan Blog enabled, PHP and n98-magerun2. Set the connection details and the path to Chrome for Testing.
+Use a disposable Magento or Mage-OS shop with Magefan Blog enabled, the default English monthly archive widget, PHP, n98-magerun2 and Chrome for Testing. The Admin journeys require password-based sign-in. They create or reuse an editor account with fixed demo credentials. Use these tests only on a disposable shop.
 
-The fixture seeder creates or reuses the demo Admin account and verifies its sign-in. It also enables tag cloud animation and the RSS feed sidebar widget. Use these fixed demo credentials only on a disposable shop that supports password-based Admin sign-in.
+Each test prepares and verifies its own data before navigating. For example, selecting the first test creates just the day-hike article. The category and tag tests add their links when needed. Only the tag cloud and RSS tests configure their respective widgets. No fixture file or separate setup command is required.
+
+Set the connection details for the local installation. The database host must match Magento’s configured host.
 
 ```sh
 export MAGENTO_BASE_URL=https://shop.test
@@ -34,27 +37,42 @@ export MAGENTO_DB_HOST=localhost
 export CHROME_FOR_TESTING=/path/to/chrome
 ```
 
-Run Playwright from its project:
+From the repository root, choose one runner. Run the suites sequentially if they share a shop.
 
 ```sh
 cd Test/Playwright
 npm ci
-npm run fixtures
-npm test
+npx playwright test
 ```
 
-Or run Cypress from its project:
+The equivalent npm command is `npm test`. To run just the published article journey, use `npx playwright test --grep 'open a published article from the blog'`.
 
 ```sh
 cd Test/Cypress
 npm ci
-npm run fixtures
-npm test -- --browser "$CHROME_FOR_TESTING"
+npx cypress run --browser "$CHROME_FOR_TESTING"
 ```
 
-Use the database host configured in the disposable shop. The seeder uses the `application` Admin account for Magefan Blog API requests. Set `MAGENTO_ADMIN_USER` if that setup account has a different name. The archive journey uses Magefan Blog's default English monthly archive widget. Set `MAGENTO_MAGERUN` if the PHAR is outside `bin/n98-magerun2.phar`. Set `MAGENTO_PHP` to select a PHP executable and `MAGENTO_CA_FILE` to trust a local CA for the setup requests. Set `MAGENTO_HTTP_HOST` if the seeder needs a local address override for the storefront hostname. `SAMPLE_IGNORE_HTTPS_ERRORS=1` allows Playwright to visit a self-signed local storefront. Both suites read `coverage/project-fixtures.json` by default. Override the location with `SAMPLE_FIXTURES_FILE`.
+The equivalent npm command is `npm test -- --browser "$CHROME_FOR_TESTING"`. Add `--spec blog.cy.js` to run only the storefront spec. To focus on one test, temporarily change that test’s `it` to `it.only` and select its spec.
 
-The Admin spec requires the prepared credentials in the fixture file. Rerun `npm run fixtures` if credentials are missing or after changing Magento's Admin path.
+| Optional setting | When to set it |
+| --- | --- |
+| `MAGENTO_ADMIN_USER` | The Admin account for Blog API setup differs from `application`. |
+| `MAGENTO_MAGERUN` | The PHAR is outside `bin/n98-magerun2.phar` in the Magento installation. |
+| `MAGENTO_PHP` | PHP needs a specific executable. |
+| `MAGENTO_CA_FILE` | Setup requests need a local CA certificate. |
+| `MAGENTO_HTTP_HOST` | Setup requests need a local address override for the storefront hostname. |
+| `SAMPLE_IGNORE_HTTPS_ERRORS=1` | Playwright needs to visit a self-signed local storefront. |
+
+### Reruns and recovery
+
+Rerun the same command after an interruption. The publication test restores its own draft before signing in, even if the previous run stopped while the post was public. To recover just that draft, run the publication test again. Other journeys leave it alone.
+
+Matching records are reused. If setup reports a duplicate identifier or a conflicting record, inspect that record on the disposable shop. Move the conflicting record to another identifier or restore the expected sample content before retrying. The HTML audit checks the original duplicate attribute in the storefront response and fails setup if an editor removed it.
+
+### Check isolation
+
+From the repository root, run `node scripts/verify-isolation.cjs Playwright` or `node scripts/verify-isolation.cjs Cypress` after installing the chosen runner’s dependencies. Use a fresh disposable shop for each check. The check runs the published article test twice in a temporary project and verifies that the same article is reused and no other sample records appear. It leaves the article in the shop.
 
 ## Release SampleTests
 
@@ -76,30 +94,12 @@ Once the release is published, MageLens can pin the tag and its exact commit in 
 
 ## Collect coverage with MageLens
 
-MageLens installs the selected variant and attaches its collectors. See its [browser fixture setup instructions](https://github.com/MageLens/MageLens/blob/HEAD/compose/docs/coverage.md#prepare-browser-fixtures) for running that variant’s seeder against a MageLens shop before coverage.
+The installed tests prepare the same records as the native tests. They use the disposable demo’s default `application` account for setup and the editor journeys. The demo browser container has no PHP CLI, so the tests use the Magefan Blog REST API, the Blog Admin grid to find drafts and the Admin configuration form for sidebar settings. Use this mode only on a disposable MageLens demo with its default Admin path and credentials.
 
-### Audit a published blog post
+Playwright makes setup requests in separate API contexts. Cypress clears the coverage cookies for setup, then restores the current test’s coverage session before navigation. Both runners pass the verified records directly to the journey. There is no sample data file to provide or refresh.
 
-In a MageLens coverage run, the first storefront journey opens the seeded day-hike article from the blog listing and audits the detail page. MageLens requests the page again with the browser session and validates the response source before the browser can repair the markup. The native runner commands above still run the browser assertions. MageLens generates the HTML validation report. [MageLens HTML validation](https://github.com/MageLens/MageLens/blob/HEAD/compose/docs/coverage.md#html-validation)
+### HTML validation
 
-To see a deliberate failure, use a disposable MageLens demo shop with Luma or Hyvä CSP. From the installed MageLens project, prepare the fixtures with `SAMPLE_HTML_VALIDATION=1` in the PHP container, then start coverage. Set `variant=Cypress` for a Cypress installation.
-
-```bash
-set -o pipefail
-variant=Playwright
-MAGELENS_MAGERUN_PREPARE=1 ./bin/n98-magerun2 </dev/null
-shop=$(./bin/application-compose exec -T phpfpm bash /application/docker/php/base-url.sh --print)
-./bin/application-compose exec -T app cat /etc/nginx/certs/nginx.crt |
-  ./bin/application-compose exec -T -e MAGENTO_BASE_URL="$shop" -e MAGENTO_DB_HOST=db \
-    -e MAGENTO_CA_FILE=- -e SAMPLE_HTML_VALIDATION=1 \
-    -e SAMPLE_FIXTURES_FILE=/coverage/.demo-fixtures.json phpfpm \
-    node "/source/app/code/Magefan/Blog/Test/$variant/fixtures.cjs" --write &&
-  mv coverage/.demo-fixtures.json .runtime/demo-fixtures.json &&
-  ./bin/run-coverage
-```
-
-Open **Reports → HTML validation** in `coverage/index.html`, or open `coverage/html-validation/index.html` directly. The day-hike article body has no markup findings. The separate **HTML validation example (MageLens demo)** article shows `no-dup-attr` for the duplicate `class` on `#magelens-demo-invalid-html`, with the response line and column. The audit covers the whole page, so theme and extension markup can produce additional findings. Findings are also available in `coverage/html-validation/results.json` and do not fail either browser suite.
-
-Rerun the same seeder without `-e SAMPLE_HTML_VALIDATION=1` to unpublish the example and skip its journey on the next run. If an editor saved changes to the article body, restore the original markup from the seeder before enabling the example again.
+The day-hike and HTML example tests run in both native runners. With MageLens they also request the original page source using the browser session. Open **Reports → HTML validation** in `coverage/index.html` to see the `no-dup-attr` finding for `#magelens-demo-invalid-html`. The report covers the whole page, so theme and extension markup can produce additional findings. Findings are also available in `coverage/html-validation/results.json` and do not fail either browser suite. [MageLens HTML validation](https://github.com/MageLens/MageLens/blob/HEAD/compose/docs/coverage.md#html-validation)
 
 Follow the [contributor instructions](AGENTS.md) when changing fixture setup.

@@ -2,7 +2,7 @@
 
 function signInToAdmin ({ path, username, password } = {}) {
     const prepared = [path, username, password].every(value => typeof value === 'string' && value.length > 0);
-    expect(prepared, 'Missing Blog Admin fixture credentials. Run npm run fixtures.').to.equal(true);
+    expect(prepared, 'Missing Blog Admin fixture credentials.').to.equal(true);
 
     // A cold Admin visit can compile static assets before the load event.
     cy.visit(path, { timeout: 180000 });

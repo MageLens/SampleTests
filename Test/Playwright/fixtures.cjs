@@ -9,6 +9,8 @@ const http = require('node:http');
 const https = require('node:https');
 const path = require('node:path');
 
+const { prepare: prepareJourney, storefrontPath } = require('./prepare');
+
 const env = process.env;
 const root = path.resolve(env.MAGENTO_ROOT || '.');
 const administrator = env.MAGENTO_ADMIN_USER || 'application';
@@ -23,7 +25,9 @@ function php (script, args) {
         cwd: root, encoding: 'utf8'
     });
     // Keep CLI diagnostics out of errors because this process also creates an Admin token.
-    assert.equal(result.status, 0, script + ' ' + args[0] + ' failed.');
+    const command = script + ' ' + args[0];
+    if (result.error) throw new Error('Cannot run ' + command + '. Check MAGENTO_PHP and MAGENTO_ROOT.');
+    assert.equal(result.status, 0, command + ' failed.');
     return result.stdout.trim();
 }
 
@@ -85,30 +89,6 @@ function request (connection, url, method, headers = {}, body) {
     });
 }
 
-async function blogApi (connection, endpoint, fields, token, method = fields ? 'POST' : 'GET') {
-    const body = fields && JSON.stringify({ data: JSON.stringify(fields) });
-    const headers = { Accept: 'application/json' };
-    if (token) headers.Authorization = 'Bearer ' + token;
-    if (body) {
-        headers['Content-Type'] = 'application/json';
-        headers['Content-Length'] = Buffer.byteLength(body);
-    }
-    const url = new URL('rest/V1/blog/' + endpoint, connection.base);
-    const response = await request(connection, url, method, headers, body);
-    assert.equal(response.status, 200, 'Magefan Blog REST request failed for ' + endpoint + '.');
-    const envelope = JSON.parse(response.content);
-    const record = typeof envelope === 'string' ? JSON.parse(envelope) : envelope;
-    assert.ok(record && typeof record === 'object' && !record.error, 'Magefan Blog REST rejected ' + endpoint + '.');
-    return record;
-}
-
-function storefrontPath (base, url) {
-    const parsed = new URL(url, base);
-    assert.ok(parsed.origin === base.origin && !parsed.pathname.startsWith('//'),
-        'Expected a path in the local demo storefront.');
-    return parsed.pathname;
-}
-
 function adminPath (base) {
     const useCustomPath = php('bin/magento', ['config:show', 'admin/url/use_custom_path']);
     const frontName = useCustomPath && useCustomPath !== '0'
@@ -155,7 +135,7 @@ async function prepareBlogEditor (connection, prefix) {
     return { path, username, password };
 }
 
-async function prepare () {
+function connectNative () {
     assert.ok(env.MAGENTO_BASE_URL && env.MAGENTO_DB_HOST,
         'Set MAGENTO_BASE_URL and MAGENTO_DB_HOST for the disposable test shop.');
     const base = new URL(env.MAGENTO_BASE_URL);
@@ -174,167 +154,22 @@ async function prepare () {
     const prefix = magerun('config:env:show', 'db.table_prefix');
     assert.match(prefix, /^[A-Za-z0-9_]*$/);
     assert.match(administrator, /^[A-Za-z0-9_.@-]+$/);
-    const admin = await prepareBlogEditor(connection, prefix);
-    let token;
-    let fixturesChanged = false;
+    return { connection, prefix };
+}
 
-    async function adminBlogApi (endpoint, fields, method) {
+async function prepare (journey) {
+    const { connection, prefix } = connectNative();
+    let token;
+
+    function adminToken () {
         if (!token) {
             token = magerun('admin:token:create', administrator).split('\n').at(-1);
             assert.ok(/^[A-Za-z0-9_.-]+$/.test(token), 'MageRun did not return an Admin token.');
         }
-        const record = await blogApi(connection, endpoint, fields, token, method);
-        if (fields) fixturesChanged = true;
-        return record;
+        return token;
     }
 
-    async function findOrCreate (entity, fields) {
-        const existing = findFixture(prefix, entity, fields);
-        if (existing !== undefined) return existing;
-        await adminBlogApi(entity, fields);
-        const created = findFixture(prefix, entity, fields);
-        assert.ok(created, 'Magefan Blog did not save demo fixture ' + fields.identifier + '.');
-        return created;
-    }
-
-    async function postTags (post) {
-        const { tags } = await adminBlogApi('post/' + post);
-        assert.ok(Array.isArray(tags), 'Magefan Blog did not return tags for demo post ' + post + '.');
-        return tags.map(Number);
-    }
-
-    async function addPostTag (post, tag) {
-        const tags = await postTags(post);
-        if (tags.includes(tag)) return;
-        const expected = [...tags, tag];
-        await adminBlogApi('post/' + post, { tags: expected }, 'PUT');
-        const saved = await postTags(post);
-        assert.deepEqual(new Set(saved), new Set(expected), 'Magefan Blog did not save the demo post tags.');
-    }
-
-    try {
-        const storeId = readValue('(SELECT group_info.default_store_id FROM ' + prefix +
-            'store_website website JOIN ' + prefix + 'store_group group_info ON group_info.group_id = ' +
-            'website.default_group_id WHERE website.is_default = 1)');
-        const categoryTitle = 'Trail guides (MageLens demo)';
-        const category = await findOrCreate('category', {
-            identifier: 'magelens-demo-trail-guides', title: categoryTitle, store_ids: [0],
-            is_active: 1, include_in_sidebar_tree: '1', display_mode: 0
-        });
-        const privateCategory = await findOrCreate('category', {
-            identifier: 'magelens-demo-editorial-planning', title: 'Editorial planning (MageLens demo)',
-            store_ids: [0], is_active: 0
-        });
-        const publishedTitle = 'How to plan a day hike (MageLens demo)';
-        const publishedSearch = 'pack water';
-        const body = 'Check the route and ' + publishedSearch + ' before leaving home.';
-        const published = await findOrCreate('post', {
-            identifier: 'magelens-demo-day-hike', title: publishedTitle, store_ids: [0],
-            categories: [category], is_active: 1, content: '<p>' + body + '</p>'
-        });
-        const unrelatedTitle = 'How to store a bicycle (MageLens demo)';
-        const unrelated = await findOrCreate('post', {
-            identifier: 'magelens-demo-store-a-bicycle', title: unrelatedTitle, store_ids: [0],
-            categories: [], is_active: 1, content: '<p>Keep it dry.</p>'
-        });
-        const draftSearch = 'Unreleased trail guide';
-        const draftTitle = draftSearch + ' (MageLens demo)';
-        const draft = await findOrCreate('post', {
-            identifier: 'magelens-demo-unreleased-trail-guide', title: draftTitle, store_ids: [0],
-            categories: [category], is_active: 0, content: '<p>This draft is private.</p>'
-        });
-        const publicationTitle = 'How to pack a rain jacket (MageLens demo)';
-        const publicationBody = 'Keep a waterproof layer within easy reach.';
-        const publicationDraft = {
-            identifier: 'magelens-demo-pack-a-rain-jacket', title: publicationTitle, store_ids: [0],
-            categories: []
-        };
-        const publicationState = {
-            is_active: 0, publish_time: '2020-01-15 12:00:00', content: '<p>' + publicationBody + '</p>'
-        };
-        const publicationFields = { ...publicationDraft, ...publicationState };
-        let publication = findFixture(prefix, 'post', publicationDraft);
-        if (publication === undefined) {
-            publication = await findOrCreate('post', publicationFields);
-        } else {
-            // The editor can normalize the body and publish time on save.
-            const current = await adminBlogApi('post/' + publication);
-            if (Number(current.is_active) !== publicationState.is_active ||
-                current.publish_time !== publicationState.publish_time || current.content !== publicationState.content) {
-                await adminBlogApi('post/' + publication, publicationState, 'PUT');
-            }
-            assert.equal(findFixture(prefix, 'post', publicationFields), publication);
-        }
-        const tagTitle = 'Hiking essentials (MageLens demo)';
-        const tag = await findOrCreate('tag', {
-            identifier: 'magelens-demo-hiking-essentials', title: tagTitle, store_ids: [0], is_active: 1
-        });
-        const taggedArticleTitle = 'How to pack a first-aid kit (MageLens demo)';
-        const taggedArticleBody = 'Bring bandages and blister pads for the trail.';
-        const taggedArticle = await findOrCreate('post', {
-            identifier: 'magelens-demo-first-aid-kit', title: taggedArticleTitle, store_ids: [0],
-            categories: [], is_active: 1, content: '<p>' + taggedArticleBody + '</p>'
-        });
-        const unrelatedTags = await postTags(unrelated);
-        assert.ok(!unrelatedTags.includes(tag), 'The unrelated demo article has the demo hiking tag.');
-        for (const post of [published, draft, taggedArticle]) {
-            await addPostTag(post, tag);
-        }
-        const archive = {
-            month: 'April 2016',
-            published: {
-                title: 'How to clean hiking boots (MageLens demo)',
-                body: 'Brush off dry mud before rinsing the soles.'
-            },
-            otherMonth: { title: 'How to store a trail map (MageLens demo)' },
-            draft: { title: 'Unreleased boot fitting guide (MageLens demo)' }
-        };
-        const archivedPost = await findOrCreate('post', {
-            identifier: 'magelens-demo-clean-hiking-boots', title: archive.published.title,
-            store_ids: [0], categories: [], is_active: 1, publish_time: '2016-04-15 12:00:00',
-            content: '<p>' + archive.published.body + '</p>'
-        });
-        await findOrCreate('post', {
-            identifier: 'magelens-demo-store-a-trail-map', title: archive.otherMonth.title,
-            store_ids: [0], categories: [], is_active: 1, publish_time: '2016-05-15 12:00:00',
-            content: '<p>Keep it folded in a waterproof pouch.</p>'
-        });
-        await findOrCreate('post', {
-            identifier: 'magelens-demo-unreleased-boot-fitting-guide', title: archive.draft.title,
-            store_ids: [0], categories: [], is_active: 0, publish_time: '2016-04-16 12:00:00',
-            content: '<p>This fitting guide is still being edited.</p>'
-        });
-        const invalidMarkupBody = 'Check the fit before heading out.';
-        const invalidMarkupPost = {
-            identifier: 'magelens-demo-invalid-html', title: 'HTML validation example (MageLens demo)',
-            store_ids: [0], categories: []
-        };
-        const invalidMarkupContent = '<p id="magelens-demo-invalid-html" class="example" class="duplicate">' + invalidMarkupBody + '</p>';
-        const invalidMarkupEnabled = env.SAMPLE_HTML_VALIDATION === '1';
-        const invalidMarkupState = { is_active: Number(invalidMarkupEnabled) };
-        const invalidMarkupFields = {
-            ...invalidMarkupPost, ...invalidMarkupState,
-            ...(invalidMarkupEnabled && { content: invalidMarkupContent })
-        };
-        let invalidMarkupId = findFixture(prefix, 'post', invalidMarkupPost);
-        if (invalidMarkupId === undefined) {
-            if (invalidMarkupEnabled) invalidMarkupId = await findOrCreate('post', invalidMarkupFields);
-        } else {
-            const current = await adminBlogApi('post/' + invalidMarkupId);
-            if (invalidMarkupEnabled) {
-                assert.equal(current.content, invalidMarkupContent,
-                    'Restore the original duplicate-class markup before enabling the HTML validation example.');
-            }
-            if (Number(current.is_active) !== invalidMarkupState.is_active) {
-                await adminBlogApi('post/' + invalidMarkupId, invalidMarkupState, 'PUT');
-            }
-            assert.equal(findFixture(prefix, 'post', invalidMarkupFields), invalidMarkupId);
-        }
-        const sidebarSettings = {
-            'mfblog/sidebar/tag_claud/animated': '1',
-            'mfblog/sidebar/tag_claud/cloud_height': '180',
-            'mfblog/sidebar/rss_feed/enabled': '1'
-        };
+    function configure (sidebarSettings, fixturesChanged, hasViews) {
         let sidebarChanged = false;
         for (const [setting, value] of Object.entries(sidebarSettings)) {
             if (php('bin/magento', ['config:show', setting]) === value) continue;
@@ -347,46 +182,21 @@ async function prepare () {
         // config:show prints saved overrides; these are the pinned module defaults.
         const route = php('bin/magento', ['config:show', 'mfblog/permalink/route']) || 'blog';
         const trimSlash = php('bin/magento', ['config:show', 'mfblog/permalink/redirect_to_no_slash']) || '1';
-        const path = storefrontPath(base, route + (trimSlash === '1' ? '' : '/'));
-        const categoryView = await blogApi(connection, 'category/view/' + category + '/' + storeId);
-        const postView = await blogApi(connection, 'post/view/' + published + '/' + storeId);
-        const tagView = await blogApi(connection, 'tag/view/' + tag + '/' + storeId);
-        const taggedArticleView = await blogApi(connection, 'post/view/' + taggedArticle + '/' + storeId);
-        const archivedPostView = await blogApi(connection, 'post/view/' + archivedPost + '/' + storeId);
-        const publishedPath = storefrontPath(base, postView.post_url);
-        const tagPath = storefrontPath(base, tagView.tag_url);
-        const taggedArticlePath = storefrontPath(base, taggedArticleView.post_url);
-        let invalidMarkup;
-        if (invalidMarkupEnabled) {
-            const view = await blogApi(connection, 'post/view/' + invalidMarkupId + '/' + storeId);
-            const articlePath = storefrontPath(base, view.post_url);
-            const response = await request(connection, new URL(articlePath, base), 'GET');
-            assert.equal(response.status, 200, 'Could not open the invalid markup demo article.');
-            assert.ok(response.content.includes(invalidMarkupContent),
-                'The invalid markup example did not reach the storefront HTML source.');
-            invalidMarkup = { title: invalidMarkupPost.title, body: invalidMarkupBody, path: articlePath };
-        }
-        return {
-            Magefan_Blog: {
-                path,
-                admin,
-                category: { title: categoryTitle },
-                published: { title: publishedTitle, body, path: publishedPath },
-                ...(invalidMarkup && { invalidMarkup }),
-                unrelated: { title: unrelatedTitle },
-                draft: { title: draftTitle, path: storefrontPath(base, 'blog/post/view/id/' + draft) },
-                publication: { title: publicationTitle, body: publicationBody,
-                    path: storefrontPath(base, 'blog/post/view/id/' + publication) },
-                privateCategory: { path: storefrontPath(base, 'blog/category/view/id/' + privateCategory) },
-                search: { published: publishedSearch, draft: draftSearch },
-                tag: { title: tagTitle, path: tagPath },
-                taggedArticle: { title: taggedArticleTitle, body: taggedArticleBody, path: taggedArticlePath },
-                archive,
-                warmupPaths: [path, storefrontPath(base, categoryView.category_url), publishedPath, tagPath,
-                    taggedArticlePath, storefrontPath(base, archivedPostView.post_url),
-                    ...(invalidMarkup ? [invalidMarkup.path] : [])]
-            }
-        };
+        const storeId = hasViews && readValue('(SELECT group_info.default_store_id FROM ' + prefix +
+            'store_website website JOIN ' + prefix + 'store_group group_info ON group_info.group_id = ' +
+            'website.default_group_id WHERE website.is_default = 1)');
+        return { route, trimSlash, storeId };
+    }
+
+    try {
+        return await prepareJourney(journey, {
+            base: connection.base,
+            send: (...args) => request(connection, ...args),
+            token: adminToken,
+            editor: () => prepareBlogEditor(connection, prefix),
+            find: (entity, fields) => findFixture(prefix, entity, fields),
+            configure
+        });
     } finally {
         if (token) {
             const digest = createHash('sha256').update(token).digest('hex');
@@ -395,24 +205,4 @@ async function prepare () {
     }
 }
 
-prepare().then(fixtures => {
-    const contents = JSON.stringify(fixtures) + '\n';
-    if (!process.argv.includes('--write')) {
-        process.stdout.write(contents);
-        return;
-    }
-    const { mkdirSync, mkdtempSync, renameSync, rmSync, writeFileSync } = require('node:fs');
-    const output = path.resolve(env.SAMPLE_FIXTURES_FILE || 'coverage/project-fixtures.json');
-    mkdirSync(path.dirname(output), { recursive: true });
-    const staging = mkdtempSync(path.join(path.dirname(output), '.fixtures-'));
-    const file = path.join(staging, 'fixtures.json');
-    try {
-        writeFileSync(file, contents, { mode: 0o600 });
-        renameSync(file, output);
-    } finally {
-        rmSync(staging, { recursive: true, force: true });
-    }
-}).catch(error => {
-    console.error(error.message);
-    process.exitCode = 1;
-});
+module.exports = { prepare };

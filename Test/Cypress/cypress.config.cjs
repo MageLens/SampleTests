@@ -1,6 +1,6 @@
 // Copyright (c)  MageLens
 
-const { readFileSync } = require('node:fs');
+const { prepare } = require('./fixtures.cjs');
 const { defineConfig } = require('cypress');
 
 module.exports = defineConfig({
@@ -13,10 +13,8 @@ module.exports = defineConfig({
         baseUrl: process.env.MAGENTO_BASE_URL,
         specPattern: '**/*.cy.js',
         supportFile: 'cypress.support.js',
-        setupNodeEvents (_on, config) {
-            const file = process.env.SAMPLE_FIXTURES_FILE || 'coverage/project-fixtures.json';
-            config.expose = { ...config.expose, projectFixtures: JSON.parse(readFileSync(file, 'utf8')) };
-            return config;
+        setupNodeEvents (on) {
+            on('task', { prepareBlog: prepare });
         }
     }
 });

@@ -1,15 +1,13 @@
 // Copyright (c)  MageLens
 
-const { blog } = require('./fixtures');
-
 /** Open the configured blog home page within the current store view. */
-function openBlog () {
-    return cy.visit(blog().path);
+function openBlog (path) {
+    return cy.visit(path);
 }
 
 /** Verify that the reader was returned to the blog after trying unavailable content. */
-function seeBlog () {
-    return cy.location('pathname').should('eq', blog().path);
+function seeBlog (path) {
+    return cy.location('pathname').should('eq', path);
 }
 
 module.exports = { openBlog, seeBlog };
