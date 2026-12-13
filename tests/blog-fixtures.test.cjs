@@ -41,6 +41,97 @@ for (const runner of ['Cypress', 'Playwright']) {
     const { prepareJourney: prepare } = require('../Test/' + runner + '/fixtures/journeys');
     const { sidebarSettings, configureSidebar } = require('../Test/' + runner + '/fixtures/sidebar');
 
+    function mockStore (t, shop = { host: 'db', url: base.href }) {
+        const original = process.env;
+        const entry = require.resolve('../Test/' + runner + '/fixtures.cjs');
+        t.after(() => {
+            process.env = original;
+            delete require.cache[entry];
+        });
+        process.env = {
+            MAGENTO_ROOT: '/shop', MAGENTO_ADMIN_USER: 'admin',
+            MAGENTO_DB_HOST: 'db', MAGENTO_BASE_URL: base.href
+        };
+        const settings = {};
+        const writes = [];
+        const cleans = [];
+        t.mock.method(require('node:child_process'), 'spawnSync', (command, args) => {
+            const [script, , , action, key, value] = args;
+            const result = stdout => ({ status: 0, stdout });
+            if (script === 'bin/n98-magerun2.phar' && action === 'config:env:show') {
+                if (key === 'db.connection.default.host') return result(shop.host);
+                if (key === 'db.table_prefix') return result('');
+            }
+            assert.equal(script, 'bin/magento');
+            if (action === 'config:show' && key === 'web/secure/base_url') return result(shop.url);
+            if (action === 'config:show') return result(settings[key] || '');
+            if (action === 'config:set') {
+                writes.push(key);
+                settings[key] = value;
+            } else if (action === 'cache:clean') cleans.push(args.slice(4));
+            else assert.fail('Unexpected store command ' + action);
+            return result('');
+        });
+        return { entry, settings, writes, cleans };
+    }
+
+    test(runner + ' preserves stdin for HTTPS and reuses the CA across journeys', async t => {
+        const { entry } = mockStore(t);
+        process.env.MAGENTO_CA_FILE = '-';
+        const fs = require('node:fs');
+        const read = fs.readFileSync;
+        const ca = Buffer.from('test CA');
+        let reads = 0;
+        t.mock.method(fs, 'readFileSync', (file, ...args) => {
+            if (file !== 0) return read(file, ...args);
+            return ++reads === 1 ? ca : Buffer.alloc(0);
+        });
+        t.mock.method(require('../Test/' + runner + '/fixtures/journeys'), 'prepareJourney',
+            (journey, client) => client.send(client.base, 'GET'));
+        const sent = [];
+        t.mock.method(require('node:https'), 'request', (url, options, respond) => {
+            sent.push(options.ca);
+            const response = require('node:stream').Readable.from(['ok']);
+            respond(response);
+            return { setTimeout () {}, on () {}, end () {} };
+        });
+
+        const { configureStore, prepare } = require(entry);
+        configureStore();
+        assert.equal(reads, 0);
+        await prepare('article');
+        await prepare('search');
+        assert.equal(reads, 1);
+        assert.deepEqual(sent, [ca, ca]);
+    });
+
+    test(runner + ' verifies the shop and configures the whole suite once without creating records', t => {
+        const shop = { host: 'other', url: 'https://other.test/' };
+        const { entry, settings, writes, cleans } = mockStore(t, shop);
+        const { configureStore } = require(entry);
+        assert.throws(configureStore, /database host does not match/);
+        shop.host = 'db';
+        assert.throws(configureStore, /storefront URL does not match/);
+        assert.deepEqual(writes, []);
+        shop.url = base.href;
+
+        assert.equal(configureStore(), true);
+        assert.deepEqual(settings, {
+            'mfblog/sidebar/categories/enabled': '1',
+            'mfblog/sidebar/search/enabled': '1',
+            'mfblog/sidebar/archive/enabled': '1',
+            'mfblog/sidebar/archive/group_by': 'month_year',
+            'mfblog/sidebar/archive/format_date': 'F Y',
+            'mfblog/sidebar/tag_claud/enabled': '1',
+            'mfblog/sidebar/tag_claud/animated': '1',
+            'mfblog/sidebar/tag_claud/cloud_height': '180',
+            'mfblog/sidebar/rss_feed/enabled': '1'
+        });
+        assert.equal(configureStore(), false);
+        assert.equal(writes.length, Object.keys(settings).length);
+        assert.deepEqual(cleans, [['config', 'full_page']]);
+    });
+
     for (const [journey, widget] of [['search', 'search'], ['emptySearch', 'search'], ['category', 'categories']]) {
         test(runner + ' enables and verifies only the ' + widget + ' widget for ' + journey, async () => {
             const path = 'mfblog/sidebar/' + widget + '/enabled';

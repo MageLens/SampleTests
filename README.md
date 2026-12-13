@@ -42,9 +42,15 @@ The equivalent npm command is `npm test -- --browser "$CHROME_FOR_TESTING"`. Add
 | --- | --- |
 | `MAGENTO_MAGERUN` | The PHAR is outside `bin/n98-magerun2.phar` in the Magento installation. |
 | `MAGENTO_PHP` | PHP needs a specific executable. |
-| `MAGENTO_CA_FILE` | Setup requests need a local CA certificate. |
+| `MAGENTO_CA_FILE` | Set a local CA certificate path, or use `-` to read it from stdin once on the first `prepare()` call. `configureStore()` leaves stdin untouched. |
 | `MAGENTO_HTTP_HOST` | Setup requests need a local address override for the storefront hostname. |
 | `SAMPLE_IGNORE_HTTPS_ERRORS=1` | Playwright needs to visit a self-signed local storefront. |
+
+### Stable storefront configuration
+
+Both suites export `configureStore()` from `fixtures.cjs` for callers that take a configuration snapshot before a full run. With the connection settings above, call it before taking the snapshot. It verifies the target shop, applies the sidebar settings required by the suite and returns `true` if any setting changed. It creates no sample records or accounts.
+
+Native Cypress and Playwright runs need no extra command. Each journey still prepares and verifies its own prerequisites.
 
 ### Reruns and recovery
 

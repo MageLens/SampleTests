@@ -8,7 +8,7 @@ const { readFileSync } = require('node:fs');
 const http = require('node:http');
 const https = require('node:https');
 
-const { prepareJourney } = require('./fixtures/journeys');
+const { prepareJourney, suiteSidebarSettings } = require('./fixtures/journeys');
 const { storefrontPath } = require('./fixtures/records');
 const { configureSidebar } = require('./fixtures/sidebar');
 
@@ -136,20 +136,13 @@ async function prepareBlogEditor (connection, prefix) {
     return { path, username, password };
 }
 
-function connect () {
+function verifyShop () {
     assert.ok(env.MAGENTO_BASE_URL && env.MAGENTO_ROOT && env.MAGENTO_DB_HOST && administrator,
         'Set MAGENTO_BASE_URL, MAGENTO_ROOT, MAGENTO_DB_HOST and MAGENTO_ADMIN_USER for the disposable test shop.');
     const base = new URL(env.MAGENTO_BASE_URL);
     assert.ok(['http:', 'https:'].includes(base.protocol) && !base.username && !base.password &&
         !base.search && !base.hash, 'MAGENTO_BASE_URL must be an HTTP(S) storefront URL without credentials.');
     if (!base.pathname.endsWith('/')) base.pathname += '/';
-    const options = {};
-    if (env.MAGENTO_HTTP_HOST) options.lookup = (_host, settings, done) => lookup(env.MAGENTO_HTTP_HOST, settings, done);
-    if (env.MAGENTO_CA_FILE) {
-        options.ca = readFileSync(env.MAGENTO_CA_FILE === '-' ? 0 : env.MAGENTO_CA_FILE);
-        options.allowPartialTrustChain = true;
-    }
-    const connection = { base, options, transport: base.protocol === 'https:' ? https : http };
     assert.equal(magerun('config:env:show', 'db.connection.default.host'), env.MAGENTO_DB_HOST,
         'Magento database host does not match MAGENTO_DB_HOST for the disposable test shop.');
     const scope = base.protocol === 'https:' ? 'secure' : 'unsecure';
@@ -159,11 +152,38 @@ function connect () {
     const prefix = magerun('config:env:show', 'db.table_prefix');
     assert.match(prefix, /^[A-Za-z0-9_]*$/);
     assert.match(administrator, /^[A-Za-z0-9_.@-]+$/);
-    return { connection, prefix };
+    return { base, prefix };
+}
+
+let stdinCa;
+
+function connect (base) {
+    const options = {};
+    if (env.MAGENTO_HTTP_HOST) options.lookup = (_host, settings, done) => lookup(env.MAGENTO_HTTP_HOST, settings, done);
+    if (env.MAGENTO_CA_FILE) {
+        // stdin is a single stream shared by every journey in this process.
+        options.ca = env.MAGENTO_CA_FILE === '-' ? (stdinCa ??= readFileSync(0)) : readFileSync(env.MAGENTO_CA_FILE);
+        options.allowPartialTrustChain = true;
+    }
+    return { base, options, transport: base.protocol === 'https:' ? https : http };
+}
+
+function applySidebar (settings) {
+    const changed = configureSidebar(settings, php);
+    if (changed) php('bin/magento', ['cache:clean', 'config', 'full_page']);
+    return changed;
+}
+
+// Callers that need a stable store configuration can apply all widget settings
+// before the suite. Records and editor accounts still belong to each journey.
+function configureStore () {
+    verifyShop();
+    return applySidebar(suiteSidebarSettings());
 }
 
 async function prepare (journey) {
-    const { connection, prefix } = connect();
+    const { base, prefix } = verifyShop();
+    const connection = connect(base);
     let token;
 
     function adminToken () {
@@ -175,9 +195,8 @@ async function prepare (journey) {
     }
 
     function configure (sidebarSettings, fixturesChanged, hasViews) {
-        const sidebarChanged = configureSidebar(sidebarSettings, php);
-        if (sidebarChanged) php('bin/magento', ['cache:clean', 'config', 'full_page']);
-        else if (fixturesChanged) php('bin/magento', ['cache:clean', 'full_page']);
+        const sidebarChanged = applySidebar(sidebarSettings);
+        if (fixturesChanged && !sidebarChanged) php('bin/magento', ['cache:clean', 'full_page']);
         // config:show prints saved overrides; these are the pinned module defaults.
         const route = php('bin/magento', ['config:show', 'mfblog/permalink/route']) || 'blog';
         const trimSlash = php('bin/magento', ['config:show', 'mfblog/permalink/redirect_to_no_slash']) || '1';
@@ -189,7 +208,7 @@ async function prepare (journey) {
 
     try {
         return await prepareJourney(journey, {
-            base: connection.base,
+            base,
             send: (...args) => request(connection, ...args),
             token: adminToken,
             editor: () => prepareBlogEditor(connection, prefix),
@@ -204,4 +223,4 @@ async function prepare (journey) {
     }
 }
 
-module.exports = { prepare };
+module.exports = { prepare, configureStore };
