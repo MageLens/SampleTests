@@ -46,6 +46,12 @@ The equivalent npm command is `npm test -- --browser "$CHROME_FOR_TESTING"`. Add
 | `MAGENTO_HTTP_HOST` | Setup requests need a local address override for the storefront hostname. |
 | `SAMPLE_IGNORE_HTTPS_ERRORS=1` | Playwright needs to visit a self-signed local storefront. |
 
+### Stable storefront configuration
+
+Both suites export `configureStore()` from `fixtures.cjs` for callers that take a configuration snapshot before a full run. With the connection settings above, call it before taking the snapshot. It verifies the target shop, applies the sidebar settings required by the suite and returns `true` if any setting changed. It creates no sample records or accounts.
+
+Native Cypress and Playwright runs need no extra command. Each journey still prepares and verifies its own prerequisites.
+
 ### Reruns and recovery
 
 Rerun the same command after an interruption. The publication test restores its own draft before signing in, even if the previous run stopped while the post was public. To recover just that draft, run the publication test again. Other journeys leave it alone.

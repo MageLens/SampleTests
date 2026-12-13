@@ -8,7 +8,7 @@ const { readFileSync } = require('node:fs');
 const http = require('node:http');
 const https = require('node:https');
 
-const { prepareJourney } = require('./fixtures/journeys');
+const { prepareJourney, suiteSidebarSettings } = require('./fixtures/journeys');
 const { storefrontPath } = require('./fixtures/records');
 const { configureSidebar } = require('./fixtures/sidebar');
 
@@ -162,6 +162,19 @@ function connect () {
     return { connection, prefix };
 }
 
+function applySidebar (settings) {
+    const changed = configureSidebar(settings, php);
+    if (changed) php('bin/magento', ['cache:clean', 'config', 'full_page']);
+    return changed;
+}
+
+// Callers that need a stable store configuration can apply all widget settings
+// before the suite. Records and editor accounts still belong to each journey.
+function configureStore () {
+    connect();
+    return applySidebar(suiteSidebarSettings());
+}
+
 async function prepare (journey) {
     const { connection, prefix } = connect();
     let token;
@@ -175,9 +188,8 @@ async function prepare (journey) {
     }
 
     function configure (sidebarSettings, fixturesChanged, hasViews) {
-        const sidebarChanged = configureSidebar(sidebarSettings, php);
-        if (sidebarChanged) php('bin/magento', ['cache:clean', 'config', 'full_page']);
-        else if (fixturesChanged) php('bin/magento', ['cache:clean', 'full_page']);
+        const sidebarChanged = applySidebar(sidebarSettings);
+        if (fixturesChanged && !sidebarChanged) php('bin/magento', ['cache:clean', 'full_page']);
         // config:show prints saved overrides; these are the pinned module defaults.
         const route = php('bin/magento', ['config:show', 'mfblog/permalink/route']) || 'blog';
         const trimSlash = php('bin/magento', ['config:show', 'mfblog/permalink/redirect_to_no_slash']) || '1';
@@ -204,4 +216,4 @@ async function prepare (journey) {
     }
 }
 
-module.exports = { prepare };
+module.exports = { prepare, configureStore };

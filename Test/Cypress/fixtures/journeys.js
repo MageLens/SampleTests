@@ -25,6 +25,10 @@ const journeys = {
     publication: async (records, client) => ({ admin: await client.editor(), publication: await publicationDraft(records) })
 };
 
+function suiteSidebarSettings () {
+    return Object.assign({}, ...Object.keys(journeys).map(sidebarSettings));
+}
+
 async function prepareJourney (journey, client) {
     if (!Object.hasOwn(journeys, journey)) throw new Error('Unknown Blog journey: ' + journey);
     const records = blogRecords(client);
@@ -34,4 +38,4 @@ async function prepareJourney (journey, client) {
     return blog;
 }
 
-module.exports = { prepareJourney };
+module.exports = { prepareJourney, suiteSidebarSettings };
