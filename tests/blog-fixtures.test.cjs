@@ -38,7 +38,55 @@ function postFixtures () {
 }
 
 for (const runner of ['Cypress', 'Playwright']) {
-    const { prepare } = require('../Test/' + runner + '/prepare');
+    const { prepareJourney: prepare } = require('../Test/' + runner + '/fixtures/journeys');
+    const { sidebarSettings, configureSidebar } = require('../Test/' + runner + '/fixtures/sidebar');
+
+    for (const [journey, widget] of [['search', 'search'], ['emptySearch', 'search'], ['category', 'categories']]) {
+        test(runner + ' enables and verifies only the ' + widget + ' widget for ' + journey, async () => {
+            const path = 'mfblog/sidebar/' + widget + '/enabled';
+            const commands = [];
+            let enabled = '0';
+            const php = (script, [command, setting, value]) => {
+                assert.equal(script, 'bin/magento');
+                assert.equal(setting, path);
+                commands.push(command);
+                if (command === 'config:set') enabled = value;
+                return enabled;
+            };
+            const client = {
+                base,
+                token: () => 'token',
+                find: entity => entity === 'category' ? 7 : 42,
+                send: async () => ({
+                    status: 200, content: '{"categories":[7],"post_url":"/post","category_url":"/category"}'
+                }),
+                configure (settings) {
+                    configureSidebar(settings, php);
+                    return { route: 'blog', trimSlash: '1', storeId: 7 };
+                }
+            };
+            await prepare(journey, client);
+            assert.equal(enabled, '1');
+            assert.deepEqual(commands, ['config:show', 'config:set', 'config:show']);
+            commands.length = 0;
+            await prepare(journey, client);
+            assert.deepEqual(commands, ['config:show']);
+        });
+    }
+
+    test(runner + ' rejects sidebar writes that leave a required widget disabled', () => {
+        for (const journey of ['search', 'emptySearch', 'category']) {
+            assert.throws(() => configureSidebar(sidebarSettings(journey), () => '0'), /Could not prepare/);
+        }
+    });
+
+    test(runner + ' leaves search and categories alone for unrelated journeys', () => {
+        for (const journey of ['article', 'htmlAudit', 'tag', 'archive', 'tagCloud', 'feed', 'editor', 'publication']) {
+            const settings = sidebarSettings(journey);
+            assert.equal(settings['mfblog/sidebar/search/enabled'], undefined);
+            assert.equal(settings['mfblog/sidebar/categories/enabled'], undefined);
+        }
+    });
 
     test(runner + ' creates and reuses only the selected article without configuring widgets', async () => {
         const { client, posts, settings } = postFixtures();

@@ -8,7 +8,9 @@ const { readFileSync } = require('node:fs');
 const http = require('node:http');
 const https = require('node:https');
 
-const { prepare: prepareJourney, storefrontPath } = require('./prepare');
+const { prepareJourney } = require('./fixtures/journeys');
+const { storefrontPath } = require('./fixtures/records');
+const { configureSidebar } = require('./fixtures/sidebar');
 
 const env = process.env;
 const administrator = env.MAGENTO_ADMIN_USER;
@@ -173,13 +175,7 @@ async function prepare (journey) {
     }
 
     function configure (sidebarSettings, fixturesChanged, hasViews) {
-        let sidebarChanged = false;
-        for (const [setting, value] of Object.entries(sidebarSettings)) {
-            if (php('bin/magento', ['config:show', setting]) === value) continue;
-            php('bin/magento', ['config:set', setting, value]);
-            assert.equal(php('bin/magento', ['config:show', setting]), value, 'Could not prepare ' + setting + '.');
-            sidebarChanged = true;
-        }
+        const sidebarChanged = configureSidebar(sidebarSettings, php);
         if (sidebarChanged) php('bin/magento', ['cache:clean', 'config', 'full_page']);
         else if (fixturesChanged) php('bin/magento', ['cache:clean', 'full_page']);
         // config:show prints saved overrides; these are the pinned module defaults.
