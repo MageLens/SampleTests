@@ -42,7 +42,7 @@ The equivalent npm command is `npm test -- --browser "$CHROME_FOR_TESTING"`. Add
 | --- | --- |
 | `MAGENTO_MAGERUN` | The PHAR is outside `bin/n98-magerun2.phar` in the Magento installation. |
 | `MAGENTO_PHP` | PHP needs a specific executable. |
-| `MAGENTO_CA_FILE` | Setup requests need a local CA certificate. |
+| `MAGENTO_CA_FILE` | Set a local CA certificate path, or use `-` to read it from stdin once on the first `prepare()` call. `configureStore()` leaves stdin untouched. |
 | `MAGENTO_HTTP_HOST` | Setup requests need a local address override for the storefront hostname. |
 | `SAMPLE_IGNORE_HTTPS_ERRORS=1` | Playwright needs to visit a self-signed local storefront. |
 
