@@ -4,64 +4,83 @@ const assert = require('node:assert/strict');
 const { test } = require('node:test');
 
 const base = new URL('https://shop.test/');
-const key = 'magelens-demo-day-hike';
 
-function grid (number, pages, rows) {
-    return `<input id="posts_page-current" name="page" value="${number}">
-        <label for="posts_page-current">of <span>${pages}</span></label>
-        <th data-column="display_type">URL Key</th>` +
-        rows.map(([id, identifier]) => `<tr data-role="row">
-            <td data-column="id">${id}</td><td data-column="display_type">${identifier}</td></tr>`).join('');
+// Model only the post operations needed for isolated article and archive tests.
+function postFixtures () {
+    const posts = [];
+    const settings = [];
+    const client = {
+        base,
+        token: () => 'token',
+        find (entity, fields) {
+            assert.equal(entity, 'post');
+            const index = posts.findIndex(post => post.identifier === fields.identifier);
+            if (index < 0) return undefined;
+            assert.deepEqual(posts[index], fields);
+            return index + 1;
+        },
+        send (url, method, headers, body) {
+            if (method === 'POST') {
+                assert.equal(url.pathname, '/rest/V1/blog/post');
+                posts.push(JSON.parse(JSON.parse(body).data));
+                return { status: 200, content: '{}' };
+            }
+            assert.equal(method, 'GET');
+            assert.equal(url.pathname, '/rest/V1/blog/post/view/1/7');
+            return { status: 200, content: '{"post_url":"/blog/article"}' };
+        },
+        configure (sidebar) {
+            settings.push(sidebar);
+            return { route: 'blog', trimSlash: '1', storeId: 7 };
+        }
+    };
+    return { client, posts, settings };
 }
 
 for (const runner of ['Cypress', 'Playwright']) {
-    const { prepareBlogViaAdmin } = require('../Test/' + runner + '/admin');
     const { prepare } = require('../Test/' + runner + '/prepare');
 
-    // Only the article endpoints are available. Any other fixture or setting
-    // requested by this journey fails the check.
-    function article (pages) {
-        let post;
-        return () => prepareBlogViaAdmin('article', base, async (url, method, headers, body) => {
-            const ok = content => ({ status: 200, content });
-            switch (method + ' ' + url.pathname) {
-            case 'GET /admin': return ok('<input name="form_key" value="abc">');
-            case 'POST /admin': return ok('<a href="/admin/blog/post/index/">Posts</a>');
-            case 'POST /rest/V1/integration/admin/token': return ok('"token"');
-            case 'GET /admin/blog/post/index/': {
-                assert.equal(url.searchParams.get('filter[display_type]'), key);
-                const number = Number(url.searchParams.get('page'));
-                return ok(pages(number, post));
-            }
-            case 'POST /rest/V1/blog/post':
-                assert.equal(post, undefined, 'Tried to create the article twice');
-                post = JSON.parse(JSON.parse(body).data);
-                assert.equal(post.identifier, key);
-                return ok('{}');
-            case 'GET /rest/V1/blog/post/42': return ok(JSON.stringify(post));
-            case 'GET /rest/V1/blog/post/view/42/1': return ok('{"post_url":"/blog/day-hike"}');
-            default: assert.fail('Unexpected fixture request to ' + url.pathname);
-            }
-        });
-    }
-
-    test(runner + ' creates only the article and reuses it on a later grid page', async () => {
-        const run = article((number, post) => number === 1
-            ? grid(1, 2, [[1, key + '-another']])
-            : grid(2, 2, post ? [[42, key]] : [[2, key + '-more']]));
-        const first = await run();
-        assert.equal(first.published.path, '/blog/day-hike');
-        assert.deepEqual(await run(), first);
+    test(runner + ' creates and reuses only the selected article without configuring widgets', async () => {
+        const { client, posts, settings } = postFixtures();
+        const first = await prepare('article', client);
+        assert.equal(first.published.path, '/blog/article');
+        assert.deepEqual(await prepare('article', client), first);
+        assert.equal(posts.length, 1);
+        assert.equal(posts[0].title, first.published.title);
+        assert.deepEqual(settings, [{}, {}]);
     });
 
-    test(runner + ' rejects exact duplicates on separate pages', async () => {
-        const run = article(number => grid(number, 2, [[number, key]]));
-        await assert.rejects(run, /Multiple records/);
+    test(runner + ' stops when the new article cannot be verified', async () => {
+        const { client, settings } = postFixtures();
+        client.find = () => undefined;
+        await assert.rejects(prepare('article', client), /did not save/);
+        assert.deepEqual(settings, []);
     });
 
-    test(runner + ' stops before writing if the grid ignores the page parameter', async () => {
-        const run = article(() => grid(1, 2, [[1, key + '-another']]));
-        await assert.rejects(run, /grid page 2/);
+    test(runner + ' rejects HTML when the storefront strips the duplicate attribute', async () => {
+        const { client, posts } = postFixtures();
+        const send = client.send;
+        client.send = (url, ...args) => {
+            if (url.pathname !== '/blog/article') return send(url, ...args);
+            assert.match(posts[0].content, /class="example" class="duplicate"/);
+            return { status: 200, content: posts[0].content.replace(' class="duplicate"', '') };
+        };
+        await assert.rejects(prepare('htmlAudit', client), /did not reach the storefront HTML source/);
+    });
+
+    test(runner + ' prepares only the monthly archive and its three posts', async () => {
+        const { client, posts, settings } = postFixtures();
+        const { archive } = await prepare('archive', client);
+        assert.deepEqual(posts.map(post => [post.title, post.is_active, post.publish_time.slice(0, 7)]), [
+            [archive.published.title, 1, '2016-04'],
+            [archive.otherMonth.title, 1, '2016-05'],
+            [archive.draft.title, 0, '2016-04']
+        ]);
+        assert.deepEqual(settings, [{
+            'mfblog/sidebar/archive/enabled': '1',
+            'mfblog/sidebar/archive/group_by': 'month_year',
+            'mfblog/sidebar/archive/format_date': 'F Y'
+        }]);
     });
 
     test(runner + ' requests an enabled animated tag cloud before browsing', async () => {
@@ -73,7 +92,7 @@ for (const runner of ['Cypress', 'Playwright']) {
             send: async () => ({ status: 200, content: '{"tags":[7],"post_url":"/post","tag_url":"/tag"}' }),
             configure (settings) {
                 sidebar = settings;
-                return { route: 'blog', trimSlash: '1', storeId: 1 };
+                return { route: 'blog', trimSlash: '1', storeId: 7 };
             }
         });
         assert.deepEqual(sidebar, {

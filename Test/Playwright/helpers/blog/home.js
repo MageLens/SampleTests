@@ -1,6 +1,6 @@
 // Copyright (c)  MageLens
 
-const { expect } = require('../../runner.cjs');
+const { expect } = require('@playwright/test');
 
 /** Open the configured blog home page within the current store view.
  * @param {import("@playwright/test").Page} page Storefront page for this scenario.

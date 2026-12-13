@@ -43,14 +43,13 @@ async function blogApi (connection, endpoint, fields, token, method = fields ? '
 function storefrontPath (base, url) {
     const parsed = new URL(url, base);
     check(parsed.origin === base.origin && !parsed.pathname.startsWith('//'),
-        'Expected a path in the local demo storefront.');
+        'Expected a path in the test storefront.');
     return parsed.pathname;
 }
 
 async function prepare (journey, client) {
     const needs = new Set(required(journey));
-    const { base } = client;
-    const find = (entity, fields) => client.find(entity, fields, adminBlogApi);
+    const { base, find } = client;
     let fixturesChanged = false;
 
     async function adminBlogApi (endpoint, fields, method) {
@@ -68,7 +67,7 @@ async function prepare (journey, client) {
     async function create (entity, fields) {
         await adminBlogApi(entity, fields);
         const created = await find(entity, fields);
-        check(created, 'Magefan Blog did not save demo fixture ' + fields.identifier + '.');
+        check(created, 'Magefan Blog did not save Blog fixture ' + fields.identifier + '.');
         return created;
     }
 
@@ -186,7 +185,7 @@ async function prepare (journey, client) {
             });
             const { tags } = await adminBlogApi('post/' + unrelated);
             check(Array.isArray(tags) && !tags.map(Number).includes(tag),
-                'Expected the unrelated demo article to exclude the hiking tag.');
+                'Expected the unrelated article to exclude the hiking tag.');
             for (const post of [draft, taggedArticle]) await addLink(post, 'tags', tag);
             blog.taggedArticle = { title, body };
             view('post', taggedArticle, blog.taggedArticle);
@@ -232,6 +231,11 @@ async function prepare (journey, client) {
         view('post', id, blog.invalidMarkup);
     }
     const sidebarSettings = {};
+    if (journey === 'archive') {
+        sidebarSettings['mfblog/sidebar/archive/enabled'] = '1';
+        sidebarSettings['mfblog/sidebar/archive/group_by'] = 'month_year';
+        sidebarSettings['mfblog/sidebar/archive/format_date'] = 'F Y';
+    }
     if (journey === 'tagCloud') {
         sidebarSettings['mfblog/sidebar/tag_claud/enabled'] = '1';
         sidebarSettings['mfblog/sidebar/tag_claud/animated'] = '1';
@@ -248,11 +252,11 @@ async function prepare (journey, client) {
     }
     if (blog.invalidMarkup) {
         const response = await client.send(new URL(blog.invalidMarkup.path, base), 'GET');
-        check(response.status === 200, 'Could not open the invalid markup demo article.');
+        check(response.status === 200, 'Could not open the invalid markup article.');
         check(response.content.includes(invalidMarkupContent),
             'The invalid markup example did not reach the storefront HTML source.');
     }
     return blog;
 }
 
-module.exports = { prepare, check, storefrontPath };
+module.exports = { prepare, storefrontPath };

@@ -1,6 +1,6 @@
 // Copyright (c)  MageLens
 
-const { expect } = require('../../runner.cjs');
+const { expect } = require('@playwright/test');
 
 /** Follow the seeded category link from the blog sidebar.
  * @param {import("@playwright/test").Page} page Storefront page for this scenario.

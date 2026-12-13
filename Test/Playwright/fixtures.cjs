@@ -7,22 +7,20 @@ const { lookup } = require('node:dns');
 const { readFileSync } = require('node:fs');
 const http = require('node:http');
 const https = require('node:https');
-const path = require('node:path');
 
 const { prepare: prepareJourney, storefrontPath } = require('./prepare');
 
 const env = process.env;
-const root = path.resolve(env.MAGENTO_ROOT || '.');
-const administrator = env.MAGENTO_ADMIN_USER || 'application';
+const administrator = env.MAGENTO_ADMIN_USER;
 const blogEditor = {
     username: 'magelens_sample_blog_editor',
-    password: '[MageLensDemo123]',
+    password: env.MAGENTO_EDITOR_PASSWORD,
     email: 'magelens-blog-editor@example.test'
 };
 
 function php (script, args) {
     const result = spawnSync(env.MAGENTO_PHP || 'php', [script, '--no-ansi', '--no-interaction', ...args], {
-        cwd: root, encoding: 'utf8'
+        cwd: env.MAGENTO_ROOT, encoding: 'utf8'
     });
     // Keep CLI diagnostics out of errors because this process also creates an Admin token.
     const command = script + ' ' + args[0];
@@ -65,9 +63,9 @@ function findFixture (prefix, entity, fields) {
     const records = readValue("(SELECT COALESCE(JSON_ARRAYAGG(JSON_OBJECT('id', fixture." + id +
         ", 'matches', (" + checks.join(' AND ') + '))), JSON_ARRAY()) FROM ' + table +
         ' fixture WHERE fixture.identifier = ' + sqlString(fields.identifier) + ')');
-    assert.ok(records.length <= 1, 'Multiple records use demo key ' + fields.identifier + '.');
+    assert.ok(records.length <= 1, 'Multiple records use Blog URL key ' + fields.identifier + '.');
     if (!records.length) return undefined;
-    assert.equal(Number(records[0].matches), 1, 'Existing record differs from demo fixture ' + fields.identifier + '.');
+    assert.equal(Number(records[0].matches), 1, 'Existing record differs from Blog fixture ' + fields.identifier + '.');
     return Number(records[0].id);
 }
 
@@ -100,6 +98,7 @@ function adminPath (base) {
 
 async function prepareBlogEditor (connection, prefix) {
     const { username, password, email } = blogEditor;
+    assert.ok(password, 'Set MAGENTO_EDITOR_PASSWORD for the Blog editor fixture.');
     const findEditor = () => readValue(
         "(SELECT COALESCE(JSON_ARRAYAGG(JSON_OBJECT('email', email, 'active', is_active)), JSON_ARRAY()) FROM " +
         prefix + 'admin_user WHERE username = ' + sqlString(username) + ')'
@@ -112,7 +111,7 @@ async function prepareBlogEditor (connection, prefix) {
         editor = findEditor();
     }
     assert.ok(editor?.email === email && Number(editor.active) === 1,
-        'The Blog Admin fixture must belong to the demo editor and be active.');
+        'The Blog Admin fixture must belong to the test editor and be active.');
 
     // Verify the fixture through Admin sign-in before the browser journeys. The
     // REST token endpoint can require a separate two-factor configuration.
@@ -135,9 +134,9 @@ async function prepareBlogEditor (connection, prefix) {
     return { path, username, password };
 }
 
-function connectNative () {
-    assert.ok(env.MAGENTO_BASE_URL && env.MAGENTO_DB_HOST,
-        'Set MAGENTO_BASE_URL and MAGENTO_DB_HOST for the disposable test shop.');
+function connect () {
+    assert.ok(env.MAGENTO_BASE_URL && env.MAGENTO_ROOT && env.MAGENTO_DB_HOST && administrator,
+        'Set MAGENTO_BASE_URL, MAGENTO_ROOT, MAGENTO_DB_HOST and MAGENTO_ADMIN_USER for the disposable test shop.');
     const base = new URL(env.MAGENTO_BASE_URL);
     assert.ok(['http:', 'https:'].includes(base.protocol) && !base.username && !base.password &&
         !base.search && !base.hash, 'MAGENTO_BASE_URL must be an HTTP(S) storefront URL without credentials.');
@@ -151,6 +150,10 @@ function connectNative () {
     const connection = { base, options, transport: base.protocol === 'https:' ? https : http };
     assert.equal(magerun('config:env:show', 'db.connection.default.host'), env.MAGENTO_DB_HOST,
         'Magento database host does not match MAGENTO_DB_HOST for the disposable test shop.');
+    const scope = base.protocol === 'https:' ? 'secure' : 'unsecure';
+    const configured = php('bin/magento', ['config:show', 'web/' + scope + '/base_url']);
+    assert.ok(configured && new URL(configured).href === base.href,
+        'Magento storefront URL does not match MAGENTO_BASE_URL for the disposable test shop.');
     const prefix = magerun('config:env:show', 'db.table_prefix');
     assert.match(prefix, /^[A-Za-z0-9_]*$/);
     assert.match(administrator, /^[A-Za-z0-9_.@-]+$/);
@@ -158,7 +161,7 @@ function connectNative () {
 }
 
 async function prepare (journey) {
-    const { connection, prefix } = connectNative();
+    const { connection, prefix } = connect();
     let token;
 
     function adminToken () {

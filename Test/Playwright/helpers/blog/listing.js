@@ -1,6 +1,6 @@
 // Copyright (c)  MageLens
 
-const { expect } = require('../../runner.cjs');
+const { expect } = require('@playwright/test');
 
 const articleTitle = (page, article) => page.locator('main .post-list .post-title a').filter({ hasText: article.title });
 const nextPageLink = 'main .toolbar-blog-posts :is(.pages-item-next a, a.pages-item-next)[href]:not([aria-disabled="true"])';

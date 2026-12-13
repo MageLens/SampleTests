@@ -1,7 +1,7 @@
 // Copyright (c)  MageLens
 
-const { test } = require('./runner.cjs');
-const { blog } = require('./helpers/blog/fixtures');
+const { test } = require('@playwright/test');
+const { prepare: blog } = require('./fixtures.cjs');
 const { signInToAdmin } = require('./helpers/admin/sign-in');
 const { openBlogPosts, filterPostsByTitle, seeDisabledDraft, openDraft } = require('./helpers/blog/admin/posts');
 const { seeUnpublishedDraft, savePostStatus } = require('./helpers/blog/admin/post-editor');

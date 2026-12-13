@@ -1,6 +1,6 @@
 // Copyright (c)  MageLens
 
-const { expect } = require('../../runner.cjs');
+const { expect } = require('@playwright/test');
 
 /** Follow the tag link on the opened article.
  * @param {import("@playwright/test").Page} page Storefront page for this scenario.

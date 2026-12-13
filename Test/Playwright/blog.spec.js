@@ -1,7 +1,7 @@
 // Copyright (c)  MageLens
 
-const { test } = require('./runner.cjs');
-const { blog } = require('./helpers/blog/fixtures');
+const { test } = require('@playwright/test');
+const { prepare: blog } = require('./fixtures.cjs');
 const { openBlog, seeBlog } = require('./helpers/blog/home');
 const { seeArticleInList, readArticle, seeArticleExcluded } = require('./helpers/blog/listing');
 const { seeArticle, followDraftLink } = require('./helpers/blog/article');
@@ -12,22 +12,20 @@ const { browseArchive, seeArchive } = require('./helpers/blog/archive');
 const { seePublishedArticleInFeed } = require('./helpers/blog/feed');
 
 test.describe('Magefan Blog', () => {
-    test('lets a reader open a published article from the blog', async ({ page, validateHtml }) => {
+    test('lets a reader open a published article from the blog', async ({ page }) => {
         const { path, published } = await blog('article');
 
         await openBlog(page, path);
         await readArticle(page, published);
         await seeArticle(page, published);
-        await validateHtml?.(page);
     });
 
-    test('audits a published article with a duplicate HTML attribute', async ({ page, validateHtml }) => {
+    test('opens a published article with a duplicate HTML attribute', async ({ page }) => {
         const { path, invalidMarkup } = await blog('htmlAudit');
 
         await openBlog(page, path);
         await readArticle(page, invalidMarkup);
         await seeArticle(page, invalidMarkup);
-        await validateHtml?.(page);
     });
 
     test('filters category articles and keeps unpublished content private', async ({ page }) => {

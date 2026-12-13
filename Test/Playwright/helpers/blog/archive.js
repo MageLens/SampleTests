@@ -1,6 +1,6 @@
 // Copyright (c)  MageLens
 
-const { expect } = require('../../runner.cjs');
+const { expect } = require('@playwright/test');
 
 async function browseArchive (page, month) {
     await page.locator('main .block-archive').getByRole('link', { name: month, exact: true }).click();
