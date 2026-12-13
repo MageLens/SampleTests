@@ -1,6 +1,6 @@
 // Copyright (c)  MageLens
 
-const { expect } = require('../../runner.cjs');
+const { expect } = require('@playwright/test');
 
 async function seePublishedArticleInFeed (page, published, draft) {
     const link = page.locator('main .block-rss').getByRole('link', { name: 'RSS Feed' });

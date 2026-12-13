@@ -1,6 +1,6 @@
 // Copyright (c)  MageLens
 
-const { expect } = require('../../../runner.cjs');
+const { expect } = require('@playwright/test');
 const postStatus = 'input[name="is_active"][type="checkbox"]';
 const editorLoadTimeout = 60000;
 

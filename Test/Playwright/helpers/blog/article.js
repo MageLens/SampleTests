@@ -1,6 +1,6 @@
 // Copyright (c)  MageLens
 
-const { expect } = require('../../runner.cjs');
+const { expect } = require('@playwright/test');
 
 /** Verify the opened article's heading and body.
  * @param {import("@playwright/test").Page} page Storefront page for this scenario.

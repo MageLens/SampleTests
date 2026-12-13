@@ -1,6 +1,6 @@
 // Copyright (c)  MageLens
 
-const { expect } = require('../../../runner.cjs');
+const { expect } = require('@playwright/test');
 
 const postTitles = '#mfBlogPostGrid tbody .col-title';
 

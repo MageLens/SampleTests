@@ -1,8 +1,7 @@
 // Copyright (c)  MageLens
 
-/** Read the blog fixtures prepared for this coverage run. */
-function blog () {
-    return Cypress.expose('projectFixtures').Magefan_Blog;
+function withBlog (journey, run) {
+    return () => cy.task('prepareBlog', journey, { log: false, timeout: 180000 }).then(run);
 }
 
-module.exports = { blog };
+module.exports = { withBlog };

@@ -4,6 +4,8 @@ const { defineConfig } = require('@playwright/test');
 
 module.exports = defineConfig({
     testDir: '.',
+    // Both specs update shared records in the same disposable shop.
+    workers: 1,
     timeout: 90000,
     expect: { timeout: 15000 },
     use: {

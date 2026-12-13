@@ -1,7 +1,7 @@
 // Copyright (c)  MageLens
 
-const { test } = require('./runner.cjs');
-const { blog } = require('./helpers/blog/fixtures');
+const { test } = require('@playwright/test');
+const { prepare: blog } = require('./fixtures.cjs');
 const { signInToAdmin } = require('./helpers/admin/sign-in');
 const { openBlogPosts, filterPostsByTitle, seeDisabledDraft, openDraft } = require('./helpers/blog/admin/posts');
 const { seeUnpublishedDraft, savePostStatus } = require('./helpers/blog/admin/post-editor');
@@ -16,7 +16,7 @@ test.describe('Magefan Blog Admin', () => {
     test.describe.configure({ timeout: 180000 });
 
     test('lets an editor find and open a draft that storefront readers cannot access', async ({ page, baseURL }) => {
-        const { admin, draft } = blog();
+        const { path, admin, draft } = await blog('editor');
 
         await signInToAdmin(page, baseURL, admin);
         await openBlogPosts(page);
@@ -26,11 +26,11 @@ test.describe('Magefan Blog Admin', () => {
         await seeUnpublishedDraft(page, draft);
 
         await followDraftLink(page, draft);
-        await seeBlog(page);
+        await seeBlog(page, path);
     });
 
     test('lets an editor publish a draft and take it offline again', async ({ page, baseURL }) => {
-        const { admin, publication } = blog();
+        const { path, admin, publication } = await blog('publication');
 
         await signInToAdmin(page, baseURL, admin);
         await openBlogPosts(page);
@@ -41,13 +41,13 @@ test.describe('Magefan Blog Admin', () => {
         await savePostStatus(page, true);
 
         const editorUrl = page.url();
-        await openBlog(page);
+        await openBlog(page, path);
         await readArticle(page, publication);
         await seeArticle(page, publication);
 
         await page.goto(editorUrl);
         await savePostStatus(page, false);
         await followDraftLink(page, publication);
-        await seeBlog(page);
+        await seeBlog(page, path);
     });
 });

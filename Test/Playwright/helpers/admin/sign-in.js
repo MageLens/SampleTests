@@ -1,10 +1,10 @@
 // Copyright (c)  MageLens
 
-const { expect } = require('../../runner.cjs');
+const { expect } = require('@playwright/test');
 
 async function signInToAdmin (page, baseURL, { path, username, password } = {}) {
     const prepared = [path, username, password].every(value => typeof value === 'string' && value.length > 0);
-    expect(prepared, 'Missing Blog Admin fixture credentials. Run npm run fixtures.').toBe(true);
+    expect(prepared, 'Missing Blog Admin fixture credentials.').toBe(true);
 
     const origin = new URL(baseURL).origin;
     await page.goto(path);
