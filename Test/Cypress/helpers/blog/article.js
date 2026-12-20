@@ -5,14 +5,16 @@
  */
 function seeArticle (article) {
     cy.get('main h1').should('contain.text', article.title);
-    return cy.get('main .post-content').should('contain.text', article.body);
+    return cy.get('main .mageos-blog-post__content').should('contain.text', article.body);
 }
 
-/** Try the direct storefront route of a seeded draft as a guest.
- * @param {{path: string}} draft Fixture draft with a store-relative route.
+/** Try the direct storefront route of unpublished content as a guest.
+ * @param {{path: string}} record Fixture draft or private category with a store-relative route.
  */
-function followDraftLink (draft) {
-    return cy.visit(draft.path);
+function followPrivateLink (record) {
+    cy.intercept('GET', record.path).as('privateLink');
+    cy.visit(record.path, { failOnStatusCode: false });
+    return cy.wait('@privateLink').its('response.statusCode').should('eq', 404);
 }
 
-module.exports = { seeArticle, followDraftLink };
+module.exports = { seeArticle, followPrivateLink };

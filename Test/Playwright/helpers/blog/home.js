@@ -11,12 +11,4 @@ async function openBlog (page, path) {
     expect(response.ok()).toBe(true);
 }
 
-/** Verify that the reader was returned to the blog after trying unavailable content.
- * @param {import("@playwright/test").Page} page Storefront page for this scenario.
- * @param {string} path Store-relative blog home path.
- */
-async function seeBlog (page, path) {
-    await expect(page).toHaveURL(url => url.pathname === path);
-}
-
-module.exports = { openBlog, seeBlog };
+module.exports = { openBlog };

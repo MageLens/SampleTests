@@ -3,14 +3,14 @@
 const { expect } = require('@playwright/test');
 const { articleTitle } = require('./listing');
 
-/** Submit the blog sidebar search form.
+/** Open the blog search results; the blog offers no search form.
  * @param {import("@playwright/test").Page} page Storefront page for this scenario.
+ * @param {string} path Store-relative blog home path.
  * @param {string} query Search phrase from the prepared fixtures.
  */
-async function searchBlog (page, query) {
-    const form = page.locator('#blog_search_mini_form');
-    await form.locator('input[name="q"]').fill(query);
-    await form.locator('button[type="submit"]').click();
+async function searchBlog (page, path, query) {
+    const response = await page.goto(path + '/search?q=' + encodeURIComponent(query));
+    expect(response.ok()).toBe(true);
 }
 
 /** Verify the results page is for the submitted query.
@@ -35,7 +35,7 @@ async function seeArticleInSearchResults (page, article) {
  * @param {import("@playwright/test").Page} page Storefront page for this scenario.
  */
 async function seeNoSearchResults (page) {
-    await expect(page.locator('main .message.info.empty')).toBeVisible();
+    await expect(page.locator('main .mageos-blog-empty')).toBeVisible();
 }
 
 module.exports = { searchBlog, seeSearchResults, seeArticleInSearchResults, seeNoSearchResults };

@@ -2,8 +2,8 @@
 
 const { expect } = require('@playwright/test');
 
-const articleTitle = (page, article) => page.locator('main .post-list .post-title a').filter({ hasText: article.title });
-const nextPageLink = 'main .toolbar-blog-posts :is(.pages-item-next a, a.pages-item-next)[href]:not([aria-disabled="true"])';
+const articleTitle = (page, article) => page.locator('main .mageos-blog-card__title a').filter({ hasText: article.title });
+const nextPageLink = 'main .mageos-blog-pagination a[rel="next"]';
 
 /** Verify that a seeded article is visible in the current listing.
  * @param {import("@playwright/test").Page} page Storefront page for this scenario.

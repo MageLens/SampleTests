@@ -2,7 +2,7 @@
 
 const assert = require('node:assert/strict');
 
-const search = { published: 'pack water', draft: 'Unreleased trail guide' };
+const search = { published: 'pack water', draft: 'Unreleased' };
 
 async function publishedPost (records) {
     const title = 'How to plan a day hike (MageLens demo)';
@@ -24,7 +24,7 @@ async function unrelatedPost (records) {
 }
 
 async function draftPost (records) {
-    const title = search.draft + ' (MageLens demo)';
+    const title = 'Unreleased trail guide (MageLens demo)';
     const id = await records.findOrCreate('post', {
         url_key: 'magelens-demo-unreleased-trail-guide', title, store_ids: [0],
         status: 0, content: '<p>This draft is private.</p>'

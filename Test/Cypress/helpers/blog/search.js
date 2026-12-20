@@ -2,12 +2,12 @@
 
 const { articleTitle } = require('./listing');
 
-/** Submit the blog sidebar search form.
+/** Open the blog search results; the blog offers no search form.
+ * @param {string} path Store-relative blog home path.
  * @param {string} query Search phrase from the prepared fixtures.
  */
-function searchBlog (query) {
-    cy.get('#blog_search_mini_form input[name="q"]').type(query);
-    return cy.get('#blog_search_mini_form button[type="submit"]').click();
+function searchBlog (path, query) {
+    return cy.visit(path + '/search?q=' + encodeURIComponent(query));
 }
 
 /** Verify the results page is for the submitted query.
@@ -28,7 +28,7 @@ function seeArticleInSearchResults (article) {
 
 /** Verify the search results show the empty state. */
 function seeNoSearchResults () {
-    return cy.get('main .message.info.empty').should('be.visible');
+    return cy.get('main .mageos-blog-empty').should('be.visible');
 }
 
 module.exports = { searchBlog, seeSearchResults, seeArticleInSearchResults, seeNoSearchResults };
