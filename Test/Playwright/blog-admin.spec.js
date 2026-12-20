@@ -12,7 +12,7 @@ const { readArticle } = require('./helpers/blog/listing');
 // Playwright traces record form input, including the Admin password.
 test.use({ trace: 'off' });
 
-test.describe('Magefan Blog Admin', () => {
+test.describe('Mage-OS Blog Admin', () => {
     test.describe.configure({ timeout: 180000 });
 
     test('lets an editor find and open a draft that storefront readers cannot access', async ({ page, baseURL }) => {
@@ -37,9 +37,8 @@ test.describe('Magefan Blog Admin', () => {
         await seeDisabledDraft(page, publication);
         await openDraft(page, publication);
         await seeUnpublishedDraft(page, publication);
-        await savePostStatus(page, true);
+        const editorUrl = await savePostStatus(page, true);
 
-        const editorUrl = page.url();
         await openBlog(page, path);
         await readArticle(page, publication);
         await seeArticle(page, publication);

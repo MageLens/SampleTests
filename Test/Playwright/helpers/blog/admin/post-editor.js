@@ -1,42 +1,36 @@
 // Copyright (c)  MageLens
 
 const { expect } = require('@playwright/test');
-const postStatus = 'input[name="is_active"][type="checkbox"]';
+
+const postStatus = 'select[name="status"]';
 const editorLoadTimeout = 60000;
+const statusLabel = published => published ? 'Published' : 'Draft';
 
 async function seeUnpublishedDraft (page, draft) {
-    await expect(page.getByLabel('Post Title', { exact: true })).toHaveValue(draft.title, { timeout: editorLoadTimeout });
-    await expect(page.locator(postStatus)).toBeChecked({ checked: false });
+    await expect(page.locator('input[name="title"]')).toHaveValue(draft.title, { timeout: editorLoadTimeout });
+    await expect(page.locator(postStatus + ' option:checked')).toHaveText(statusLabel(false));
 }
 
-async function savePostStatus (page, enabled) {
+async function savePostStatus (page, published) {
+    const editorUrl = page.url();
     const status = page.locator(postStatus);
-    await expect(status).toBeChecked({ checked: !enabled });
-    await page.locator(postStatus + ' + label').click();
-    await expect(status).toBeChecked({ checked: enabled });
+    await expect(status.locator('option:checked')).toHaveText(statusLabel(!published));
+    await status.selectOption({ label: statusLabel(published) });
     // The form's Save action reads Page Builder stages before submitting.
     await page.waitForFunction(() => {
         const registry = window.requirejs?.defined('uiRegistry') && window.requirejs('uiRegistry');
-        return ['general.content', 'short_content.short_content'].every(field => {
-            const editor = registry && registry.get('blog_post_form.blog_post_form.' + field);
+        return ['content.short_content', 'content.content'].every(field => {
+            const editor = registry && registry.get('mageos_blog_post_form.mageos_blog_post_form.' + field);
             return editor && (!editor.pageBuilder || editor.pageBuilder.isStageReady());
         });
     });
-    const [editorResponse] = await Promise.all([
-        page.waitForResponse(response => {
-            const save = response.request().redirectedFrom();
-            return save?.method() === 'POST' && new URL(save.url()).pathname.includes('/blog/post/save/') &&
-                new URL(response.url()).pathname.includes('/blog/post/edit/');
-        }, { timeout: editorLoadTimeout }),
-        page.getByRole('button', { name: 'Save and Continue Edit', exact: true }).click()
-    ]);
-    expect(editorResponse.ok(), 'Save returned to the Blog post editor').toBe(true);
-    await expect(status).toBeChecked({ checked: enabled, timeout: editorLoadTimeout });
-    await expect(page.locator('.message-error')).toHaveCount(0);
+    await page.getByRole('button', { name: 'Save', exact: true }).click();
+    await expect(page.locator('.message-success')).toContainText('Post saved.', { timeout: editorLoadTimeout });
 
-    // Reopen the editor so the switch must reflect the persisted value.
-    await page.reload({ waitUntil: 'domcontentloaded' });
-    await expect(status).toBeChecked({ checked: enabled, timeout: editorLoadTimeout });
+    // Reopen the editor so the status must reflect the persisted value.
+    await page.goto(editorUrl);
+    await expect(status.locator('option:checked')).toHaveText(statusLabel(published), { timeout: editorLoadTimeout });
+    return editorUrl;
 }
 
 module.exports = { seeUnpublishedDraft, savePostStatus };

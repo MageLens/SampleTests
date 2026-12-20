@@ -8,7 +8,7 @@ const { followPrivateLink, seeArticle } = require('./helpers/blog/article');
 const { openBlog } = require('./helpers/blog/home');
 const { readArticle } = require('./helpers/blog/listing');
 
-describe('Magefan Blog Admin', () => {
+describe('Mage-OS Blog Admin', () => {
     it('lets an editor find and open a draft that storefront readers cannot access', withBlog('editor', ({
         admin, draft
     }) => {
@@ -38,9 +38,7 @@ describe('Magefan Blog Admin', () => {
         seeDisabledDraft(publication);
         openDraft(publication);
         seeUnpublishedDraft(publication);
-        savePostStatus(true);
-
-        cy.location('pathname').then(editorPath => {
+        savePostStatus(true).then(editorPath => {
             openBlog(path);
             readArticle(publication);
             seeArticle(publication);
