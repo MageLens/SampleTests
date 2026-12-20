@@ -15,12 +15,16 @@ async function openBlogPosts (page) {
 }
 
 async function filterPostsByTitle (page, title) {
+    const loading = page.locator('.admin__data-grid-loading-mask' + postListing);
     // The listing renders its toolbar once the grid data provider has loaded.
-    await expect(page.locator('.admin__data-grid-loading-mask' + postListing)).toBeHidden({ timeout: 60000 });
+    await expect(loading).toBeHidden({ timeout: 60000 });
     // The sticky toolbar repeats this button while it is hidden.
     await page.locator('[data-action="grid-filter-expand"]').filter({ visible: true }).click();
     await page.locator('.admin__data-grid-filters input[name="title"]').fill(title);
     await page.locator('[data-action="grid-filter-apply"]').click();
+    // A fresh shop can list only the draft before the filtered rows arrive.
+    await expect(page.locator('.admin__data-grid-filters-current').filter({ visible: true })).toContainText(title);
+    await expect(loading).toBeHidden();
 }
 
 async function seeDisabledDraft (page, draft) {

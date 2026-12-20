@@ -11,7 +11,7 @@ function seeUnpublishedDraft (draft) {
 
 function savePostStatus (published) {
     const editorLoadTimeout = Cypress.config('pageLoadTimeout');
-    cy.get(postStatus + ' option:checked').should('have.text', statusLabel(!published));
+    cy.get(postStatus + ' option:checked', { timeout: editorLoadTimeout }).should('have.text', statusLabel(!published));
     cy.get(postStatus).select(statusLabel(published));
     // The form's Save action reads Page Builder stages before submitting.
     cy.window().should(win => {

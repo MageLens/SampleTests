@@ -17,6 +17,9 @@ function filterPostsByTitle (title) {
     cy.get('[data-action="grid-filter-expand"]:visible').click();
     cy.get('.admin__data-grid-filters input[name="title"]').clear().type(title);
     cy.get('[data-action="grid-filter-apply"]').click();
+    // A fresh shop can list only the draft before the filtered rows arrive.
+    cy.get('.admin__data-grid-filters-current:visible').should('contain.text', title);
+    cy.get('.admin__data-grid-loading-mask' + postListing).should('not.be.visible');
 }
 
 function seeDisabledDraft (draft) {

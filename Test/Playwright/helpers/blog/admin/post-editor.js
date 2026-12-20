@@ -14,7 +14,7 @@ async function seeUnpublishedDraft (page, draft) {
 async function savePostStatus (page, published) {
     const editorUrl = page.url();
     const status = page.locator(postStatus);
-    await expect(status.locator('option:checked')).toHaveText(statusLabel(!published));
+    await expect(status.locator('option:checked')).toHaveText(statusLabel(!published), { timeout: editorLoadTimeout });
     await status.selectOption({ label: statusLabel(published) });
     // The form's Save action reads Page Builder stages before submitting.
     await page.waitForFunction(() => {
