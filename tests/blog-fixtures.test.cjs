@@ -1,41 +1,80 @@
 // Copyright (c)  MageLens
 
 const assert = require('node:assert/strict');
-const { test } = require('node:test');
+const { describe, test } = require('node:test');
 
 const base = new URL('https://shop.test/');
 const enabled = { 'mageos_blog/general/enabled': '1' };
 
-// Model only the post operations needed for isolated article and archive tests.
-function postFixtures () {
-    const posts = [];
+const collections = {
+    posts: { singular: 'post', fields: ['post_id', 'url_key', 'title', 'content', 'status', 'store_ids', 'category_ids', 'tag_ids', 'author_id', 'publish_date'] },
+    categories: { singular: 'category', fields: ['category_id', 'url_key', 'title', 'store_ids', 'is_active'] },
+    tags: { singular: 'tag', fields: ['tag_id', 'url_key', 'title', 'store_ids', 'is_active'] },
+    authors: { singular: 'author', fields: ['author_id', 'slug', 'name', 'is_active'] }
+};
+const reject = (status, message) => ({ status, content: JSON.stringify({ message }) });
+const ok = record => ({ status: 200, content: JSON.stringify(record) });
+
+// Answers like the Mage-OS Blog REST API: wrong path, method, body key or fields are rejected.
+function blogShop () {
+    const stored = { posts: [], categories: [], tags: [], authors: [] };
+    const requests = [];
     const settings = [];
-    const client = {
+    const shop = { dropWrites: false, stored, requests, settings };
+
+    function write (collection, id, body, headers) {
+        const { singular, fields } = collections[collection];
+        if (headers['Content-Type'] !== 'application/json') return reject(400, 'Content-Type must be JSON.');
+        const payload = JSON.parse(body);
+        if (Object.keys(payload).join() !== singular) return reject(400, 'Expected the "' + singular + '" body key.');
+        const record = payload[singular];
+        const key = collection === 'authors' ? 'slug' : 'url_key';
+        const unknown = Object.keys(record).filter(name => !fields.includes(name));
+        if (unknown.length) return reject(400, 'Unknown fields ' + unknown.join() + '.');
+        if (!record[key] || !(record.title || record.name)) return reject(400, key + ' and a title are required.');
+        const rows = stored[collection];
+        const index = id === undefined ? -1 : rows.findIndex(row => row[singular + '_id'] === id);
+        if (id !== undefined && index < 0) return reject(404, 'No such record.');
+        if (rows.some(row => row[key] === record[key] && row[singular + '_id'] !== id)) {
+            return reject(400, 'The ' + key + ' is already used.');
+        }
+        const defaults = collection === 'posts' ? { category_ids: [], tag_ids: [] } : {};
+        const saved = { ...defaults, [singular + '_id']: id ?? rows.length + 1, ...rows[index], ...record };
+        if (!shop.dropWrites) {
+            if (index < 0) rows.push(saved); else rows[index] = saved;
+        }
+        return ok(saved);
+    }
+
+    function search (collection, query) {
+        const field = query.get('searchCriteria[filterGroups][0][filters][0][field]');
+        const value = query.get('searchCriteria[filterGroups][0][filters][0][value]');
+        if (!collections[collection].fields.includes(field) || value === null) return reject(400, 'Invalid search criteria.');
+        const items = stored[collection].filter(row => String(row[field]) === value);
+        return ok({ items, total_count: items.length });
+    }
+
+    shop.send = (url, method, headers, body) => {
+        requests.push({ method, path: url.pathname, body: body && JSON.parse(body) });
+        const route = url.pathname.match(/^\/rest\/V1\/blog\/(posts|categories|tags|authors)(?:\/(\d+))?$/);
+        if (!route) return reject(404, 'Request does not match any route.');
+        if (headers.Authorization !== 'Bearer token') return reject(401, 'Consumer is not authorized.');
+        const [, collection, id] = route;
+        if (method === 'GET' && id === undefined) return search(collection, url.searchParams);
+        if (method === 'POST' && id === undefined) return write(collection, undefined, body, headers);
+        if (method === 'PUT' && id !== undefined && collection === 'posts') return write(collection, Number(id), body, headers);
+        return reject(405, 'Request method is not allowed.');
+    };
+    shop.client = {
         base,
         token: () => 'token',
-        find (entity, fields) {
-            assert.equal(entity, 'post');
-            const index = posts.findIndex(post => post.identifier === fields.identifier);
-            if (index < 0) return undefined;
-            assert.deepEqual(posts[index], fields);
-            return index + 1;
-        },
-        send (url, method, headers, body) {
-            if (method === 'POST') {
-                assert.equal(url.pathname, '/rest/V1/blog/post');
-                posts.push(JSON.parse(JSON.parse(body).data));
-                return { status: 200, content: '{}' };
-            }
-            assert.equal(method, 'GET');
-            assert.equal(url.pathname, '/rest/V1/blog/post/view/1/7');
-            return { status: 200, content: '{"post_url":"/blog/article"}' };
-        },
-        configure (store) {
-            settings.push(store);
-            return { route: 'blog', trimSlash: '1', storeId: 7 };
+        send: (...args) => shop.send(...args),
+        configure (store, fixturesChanged) {
+            settings.push([store, fixturesChanged]);
+            return { route: 'blog' };
         }
     };
-    return { client, posts, settings };
+    return shop;
 }
 
 for (const runner of ['Cypress', 'Playwright']) {
@@ -135,17 +174,10 @@ for (const runner of ['Cypress', 'Playwright']) {
                 if (command === 'config:set') value = newValue;
                 return value;
             };
-            const client = {
-                base,
-                token: () => 'token',
-                find: entity => entity === 'category' ? 7 : 42,
-                send: async () => ({
-                    status: 200, content: '{"categories":[7],"post_url":"/post","category_url":"/category"}'
-                }),
-                configure (settings) {
-                    configureSettings(settings, php);
-                    return { route: 'blog', trimSlash: '1', storeId: 7 };
-                }
+            const { client } = blogShop();
+            client.configure = settings => {
+                configureSettings(settings, php);
+                return { route: 'blog' };
             };
             await prepare(journey, client);
             assert.equal(value, '1');
@@ -171,56 +203,179 @@ for (const runner of ['Cypress', 'Playwright']) {
     });
 
     test(runner + ' creates and reuses only the selected article with the blog switch', async () => {
-        const { client, posts, settings } = postFixtures();
-        const first = await prepare('article', client);
-        assert.equal(first.published.path, '/blog/article');
-        assert.deepEqual(await prepare('article', client), first);
-        assert.equal(posts.length, 1);
-        assert.equal(posts[0].title, first.published.title);
-        assert.deepEqual(settings, [enabled, enabled]);
+        const shop = blogShop();
+        const first = await prepare('article', shop.client);
+        assert.equal(first.published.path, '/blog/magelens-demo-day-hike');
+        assert.deepEqual(await prepare('article', shop.client), first);
+        assert.deepEqual(shop.stored.posts.map(post => [post.url_key, post.title, post.status, post.store_ids]), [
+            ['magelens-demo-day-hike', first.published.title, 2, [0]]
+        ]);
+        assert.deepEqual(shop.requests.filter(request => request.method !== 'GET').map(request => request.method), ['POST']);
+        assert.deepEqual(shop.settings, [[enabled, true], [enabled, false]]);
     });
 
     test(runner + ' stops when the new article cannot be verified', async () => {
-        const { client, settings } = postFixtures();
-        client.find = () => undefined;
-        await assert.rejects(prepare('article', client), /did not save/);
-        assert.deepEqual(settings, []);
+        const shop = blogShop();
+        shop.dropWrites = true;
+        await assert.rejects(prepare('article', shop.client), /did not save fixture magelens-demo-day-hike/);
+        assert.deepEqual(shop.settings, []);
     });
 
     test(runner + ' rejects HTML when the storefront strips the duplicate attribute', async () => {
-        const { client, posts } = postFixtures();
-        const send = client.send;
-        client.send = (url, ...args) => {
-            if (url.pathname !== '/blog/article') return send(url, ...args);
-            assert.match(posts[0].content, /class="example" class="duplicate"/);
-            return { status: 200, content: posts[0].content.replace(' class="duplicate"', '') };
+        const shop = blogShop();
+        const send = shop.send;
+        shop.client.send = (url, ...args) => {
+            if (url.pathname !== '/blog/magelens-demo-invalid-html') return send(url, ...args);
+            const [{ content }] = shop.stored.posts;
+            assert.match(content, /class="example" class="duplicate"/);
+            return { status: 200, content: content.replace(' class="duplicate"', '') };
         };
-        await assert.rejects(prepare('htmlAudit', client), /did not reach the storefront HTML source/);
+        await assert.rejects(prepare('htmlAudit', shop.client), /did not reach the storefront HTML source/);
     });
 
     test(runner + ' prepares only the monthly archive and its three posts', async () => {
-        const { client, posts, settings } = postFixtures();
-        const { archive } = await prepare('archive', client);
-        assert.deepEqual(posts.map(post => [post.title, post.is_active, post.publish_time.slice(0, 7)]), [
-            [archive.published.title, 1, '2016-04'],
-            [archive.otherMonth.title, 1, '2016-05'],
+        const shop = blogShop();
+        const { archive } = await prepare('archive', shop.client);
+        assert.deepEqual(shop.stored.posts.map(post => [post.title, post.status, post.publish_date.slice(0, 7)]), [
+            [archive.published.title, 2, '2016-04'],
+            [archive.otherMonth.title, 2, '2016-05'],
             [archive.draft.title, 0, '2016-04']
         ]);
-        assert.deepEqual(settings, [enabled]);
+        assert.deepEqual(shop.settings, [[enabled, true]]);
+    });
+
+    test(runner + ' links the category to its posts through the REST API', async () => {
+        const shop = blogShop();
+        const { category } = await prepare('category', shop.client);
+        assert.equal(category.path, '/blog/category/magelens-demo-trail-guides');
+        assert.deepEqual(shop.stored.posts.map(post => [post.url_key, post.category_ids]), [
+            ['magelens-demo-day-hike', [1]],
+            ['magelens-demo-store-a-bicycle', []],
+            ['magelens-demo-unreleased-trail-guide', [1]]
+        ]);
     });
 
     test(runner + ' requests the blog switch before browsing the tag cloud', async () => {
-        let store;
-        await prepare('tagCloud', {
-            base,
-            find: entity => entity === 'post' ? 42 : 7,
-            token: () => 'token',
-            send: async () => ({ status: 200, content: '{"tags":[7],"post_url":"/post","tag_url":"/tag"}' }),
-            configure (settings) {
-                store = settings;
-                return { route: 'blog', trimSlash: '1', storeId: 7 };
-            }
+        const shop = blogShop();
+        await prepare('tagCloud', shop.client);
+        assert.deepEqual(shop.settings, [[enabled, true]]);
+    });
+
+    describe(runner + ' REST records', () => {
+        const { blogRecords } = require('../Test/' + runner + '/fixtures/records');
+        const day = { url_key: 'magelens-demo-day-hike', title: 'Day hike', store_ids: [0], status: 2 };
+
+        test('findOrCreate creates once and reuses the record', async () => {
+            const shop = blogShop();
+            const records = blogRecords(shop.client);
+            const id = await records.findOrCreate('post', day);
+            assert.equal(await records.findOrCreate('post', { ...day, store_ids: [0] }), id);
+            assert.deepEqual(shop.requests.filter(request => request.method === 'POST'), [
+                { method: 'POST', path: '/rest/V1/blog/posts', body: { post: day } }
+            ]);
+            assert.equal(shop.stored.posts.length, 1);
         });
-        assert.deepEqual(store, enabled);
+
+        test('findOrCreate rejects an existing record with different fields', async () => {
+            const shop = blogShop();
+            const records = blogRecords(shop.client);
+            await records.findOrCreate('post', day);
+            await assert.rejects(records.findOrCreate('post', { ...day, status: 0 }),
+                /magelens-demo-day-hike in status/);
+            await assert.rejects(records.findOrCreate('post', { ...day, store_ids: [0, 1] }),
+                /magelens-demo-day-hike in store_ids/);
+        });
+
+        test('findOrCreate compares ID lists regardless of order', async () => {
+            const shop = blogShop();
+            const records = blogRecords(shop.client);
+            const fields = { ...day, category_ids: [3, 1] };
+            const id = await records.findOrCreate('post', fields);
+            assert.equal(await records.findOrCreate('post', { ...fields, category_ids: [1, 3] }), id);
+        });
+
+        test('findOrCreate uses the singular body key for every record type', async () => {
+            const shop = blogShop();
+            const records = blogRecords(shop.client);
+            await records.findOrCreate('category', { url_key: 'trail', title: 'Trail', store_ids: [0], is_active: 1 });
+            await records.findOrCreate('tag', { url_key: 'hiking', title: 'Hiking', store_ids: [0], is_active: 1 });
+            await records.findOrCreate('author', { slug: 'mara', name: 'Mara', is_active: 1 });
+            assert.deepEqual(shop.requests.filter(request => request.method === 'POST').map(request => request.path), [
+                '/rest/V1/blog/categories', '/rest/V1/blog/tags', '/rest/V1/blog/authors'
+            ]);
+            assert.deepEqual(shop.stored.authors.map(author => author.slug), ['mara']);
+        });
+
+        test('findOrCreate rejects a URL key used by several records', async () => {
+            const shop = blogShop();
+            shop.stored.posts.push({ post_id: 1, ...day }, { post_id: 2, ...day });
+            await assert.rejects(blogRecords(shop.client).findOrCreate('post', day), /Multiple records use Blog url_key magelens-demo-day-hike/);
+        });
+
+        test('REST failures stop the fixture', async () => {
+            const shop = blogShop();
+            shop.client.token = () => 'wrong';
+            await assert.rejects(blogRecords(shop.client).findOrCreate('post', day), /REST request failed for posts/);
+        });
+
+        test('restorePost changes only the given state', async () => {
+            const shop = blogShop();
+            const records = blogRecords(shop.client);
+            const identity = { url_key: day.url_key, title: day.title, store_ids: [0], category_ids: [] };
+            const id = await records.findOrCreate('post', { ...identity, status: 0 });
+            assert.equal(await records.restorePost(identity, { status: 2 }), id);
+            const puts = shop.requests.filter(request => request.method === 'PUT');
+            assert.deepEqual(puts, [{
+                method: 'PUT', path: '/rest/V1/blog/posts/' + id,
+                body: { post: { url_key: day.url_key, title: day.title, status: 2 } }
+            }]);
+            assert.equal(shop.stored.posts[0].status, 2);
+            await records.restorePost(identity, { status: 2 });
+            assert.equal(shop.requests.filter(request => request.method === 'PUT').length, 1);
+        });
+
+        test('restorePost creates a missing post with the identity and the state', async () => {
+            const shop = blogShop();
+            const records = blogRecords(shop.client);
+            await records.restorePost({ url_key: 'late', title: 'Late', store_ids: [0] }, { status: 0 });
+            assert.deepEqual(shop.stored.posts.map(post => [post.url_key, post.status]), [['late', 0]]);
+        });
+
+        test('restorePost rejects a record whose identity differs', async () => {
+            const shop = blogShop();
+            const records = blogRecords(shop.client);
+            await records.findOrCreate('post', day);
+            await assert.rejects(records.restorePost({ ...day, title: 'Other' }, { status: 0 }), /in title/);
+        });
+
+        test('addLink keeps the saved links and adds one ID once', async () => {
+            const shop = blogShop();
+            const records = blogRecords(shop.client);
+            const id = await records.findOrCreate('post', { ...day, tag_ids: [4] });
+            await records.addLink(id, 'tag_ids', 9);
+            await records.addLink(id, 'tag_ids', 9);
+            assert.deepEqual(await records.links(id, 'tag_ids'), [4, 9]);
+            assert.deepEqual(shop.requests.filter(request => request.method === 'PUT').map(request => request.body), [
+                { post: { url_key: day.url_key, title: day.title, tag_ids: [4, 9] } }
+            ]);
+        });
+
+        test('resolvePaths builds storefront paths from url keys', async () => {
+            const shop = blogShop();
+            const records = blogRecords(shop.client);
+            const post = await records.findOrCreate('post', day);
+            const category = await records.findOrCreate('category', { url_key: 'trail', title: 'T', store_ids: [0], is_active: 1 });
+            const tag = await records.findOrCreate('tag', { url_key: 'hiking', title: 'H', store_ids: [0], is_active: 1 });
+            const author = await records.findOrCreate('author', { slug: 'mara', name: 'Mara', is_active: 1 });
+            const fixtures = [
+                records.view('post', post, {}), records.view('category', category, {}),
+                records.view('tag', tag, {}), records.view('author', author, {})
+            ];
+            assert.equal(await records.resolvePaths(), '/blog');
+            assert.deepEqual(fixtures.map(fixture => fixture.path), [
+                '/blog/magelens-demo-day-hike', '/blog/category/trail', '/blog/tag/hiking', '/blog/author/mara'
+            ]);
+            assert.deepEqual(shop.settings, [[enabled, true]]);
+        });
     });
 }

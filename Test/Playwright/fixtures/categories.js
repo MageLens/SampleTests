@@ -8,14 +8,14 @@ async function categories (records) {
     const draft = await draftPost(records);
     const title = 'Trail guides (MageLens demo)';
     const id = await records.findOrCreate('category', {
-        identifier: 'magelens-demo-trail-guides', title, store_ids: [0],
-        is_active: 1, include_in_sidebar_tree: '1', display_mode: 0
+        url_key: 'magelens-demo-trail-guides', title, store_ids: [0],
+        is_active: 1
     });
-    for (const post of [published, draft]) await records.addLink(post.id, 'categories', id);
+    for (const post of [published, draft]) await records.addLink(post.id, 'category_ids', id);
     const category = records.view('category', id, { title });
 
     const privateId = await records.findOrCreate('category', {
-        identifier: 'magelens-demo-editorial-planning', title: 'Editorial planning (MageLens demo)',
+        url_key: 'magelens-demo-editorial-planning', title: 'Editorial planning (MageLens demo)',
         store_ids: [0], is_active: 0
     });
     const privateCategory = { path: records.path('blog/category/view/id/' + privateId) };

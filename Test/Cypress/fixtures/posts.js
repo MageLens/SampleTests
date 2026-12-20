@@ -8,8 +8,8 @@ async function publishedPost (records) {
     const title = 'How to plan a day hike (MageLens demo)';
     const body = 'Check the route and ' + search.published + ' before leaving home.';
     const id = await records.findOrCreate('post', {
-        identifier: 'magelens-demo-day-hike', title, store_ids: [0],
-        is_active: 1, content: '<p>' + body + '</p>'
+        url_key: 'magelens-demo-day-hike', title, store_ids: [0],
+        status: 2, content: '<p>' + body + '</p>'
     });
     return records.view('post', id, { id, title, body });
 }
@@ -17,8 +17,8 @@ async function publishedPost (records) {
 async function unrelatedPost (records) {
     const title = 'How to store a bicycle (MageLens demo)';
     const id = await records.findOrCreate('post', {
-        identifier: 'magelens-demo-store-a-bicycle', title, store_ids: [0],
-        categories: [], is_active: 1, content: '<p>Keep it dry.</p>'
+        url_key: 'magelens-demo-store-a-bicycle', title, store_ids: [0],
+        category_ids: [], status: 2, content: '<p>Keep it dry.</p>'
     });
     return { id, title };
 }
@@ -26,8 +26,8 @@ async function unrelatedPost (records) {
 async function draftPost (records) {
     const title = search.draft + ' (MageLens demo)';
     const id = await records.findOrCreate('post', {
-        identifier: 'magelens-demo-unreleased-trail-guide', title, store_ids: [0],
-        is_active: 0, content: '<p>This draft is private.</p>'
+        url_key: 'magelens-demo-unreleased-trail-guide', title, store_ids: [0],
+        status: 0, content: '<p>This draft is private.</p>'
     });
     return { id, title, path: records.path('blog/post/view/id/' + id) };
 }
@@ -37,9 +37,9 @@ async function publicationDraft (records) {
     const body = 'Keep a waterproof layer within easy reach.';
     // The editor can normalize the body and publish time on save.
     const id = await records.restorePost({
-        identifier: 'magelens-demo-pack-a-rain-jacket', title, store_ids: [0], categories: []
+        url_key: 'magelens-demo-pack-a-rain-jacket', title, store_ids: [0], category_ids: []
     }, {
-        is_active: 0, publish_time: '2020-01-15 12:00:00', content: '<p>' + body + '</p>'
+        status: 0, publish_date: '2020-01-15 12:00:00', content: '<p>' + body + '</p>'
     });
     return { title, body, path: records.path('blog/post/view/id/' + id) };
 }
@@ -51,8 +51,8 @@ const invalidMarkupContent = '<p id="magelens-demo-invalid-html" class="example"
 async function invalidMarkupPost (records) {
     const title = 'HTML validation example (MageLens demo)';
     const id = await records.restorePost({
-        identifier: 'magelens-demo-invalid-html', title, store_ids: [0], categories: [], content: invalidMarkupContent
-    }, { is_active: 1 });
+        url_key: 'magelens-demo-invalid-html', title, store_ids: [0], category_ids: [], content: invalidMarkupContent
+    }, { status: 2 });
     return records.view('post', id, { title, body: invalidMarkupBody });
 }
 

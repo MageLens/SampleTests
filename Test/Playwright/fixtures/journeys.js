@@ -1,7 +1,6 @@
 // Copyright (c)  MageLens
 
 const { blogRecords } = require('./records');
-const { storeSettings } = require('./store');
 const { archiveFixtures } = require('./archive');
 const { categories } = require('./categories');
 const { taggedPost, tagListing } = require('./tags');
@@ -29,7 +28,7 @@ async function prepareJourney (journey, client) {
     if (!Object.hasOwn(journeys, journey)) throw new Error('Unknown Blog journey: ' + journey);
     const records = blogRecords(client);
     const blog = await journeys[journey](records, client);
-    blog.path = await records.resolvePaths(storeSettings());
+    blog.path = await records.resolvePaths();
     if (blog.invalidMarkup) await verifyInvalidMarkup(client, blog.invalidMarkup);
     return blog;
 }

@@ -2,20 +2,29 @@
 
 const assert = require('node:assert/strict');
 
-async function blogApi (connection, endpoint, fields, token, method = fields ? 'POST' : 'GET') {
-    const body = fields && JSON.stringify({ data: JSON.stringify(fields) });
-    const headers = { Accept: 'application/json' };
-    if (token) headers.Authorization = 'Bearer ' + token;
-    if (body) {
-        headers['Content-Type'] = 'application/json';
-    }
+const { storeSettings } = require('./store');
+
+const collections = { post: 'posts', category: 'categories', tag: 'tags', author: 'authors' };
+const pathPrefixes = { post: '', category: 'category/', tag: 'tag/', author: 'author/' };
+const identityField = entity => entity === 'author' ? 'slug' : 'url_key';
+
+async function blogApi (connection, endpoint, body, token, method = body ? 'POST' : 'GET') {
+    const headers = { Accept: 'application/json', Authorization: 'Bearer ' + token };
+    if (body) headers['Content-Type'] = 'application/json';
     const url = new URL('rest/V1/blog/' + endpoint, connection.base);
-    const response = await connection.send(url, method, headers, body);
-    assert.ok(response.status === 200, 'Magefan Blog REST request failed for ' + endpoint + '.');
-    const envelope = JSON.parse(response.content);
-    const record = typeof envelope === 'string' ? JSON.parse(envelope) : envelope;
-    assert.ok(record && typeof record === 'object' && !record.error, 'Magefan Blog REST rejected ' + endpoint + '.');
+    const response = await connection.send(url, method, headers, body && JSON.stringify(body));
+    assert.ok(response.status === 200, 'Mage-OS Blog REST request failed for ' + endpoint.split('?')[0] + '.');
+    const record = JSON.parse(response.content);
+    assert.ok(record && typeof record === 'object', 'Mage-OS Blog REST rejected ' + endpoint.split('?')[0] + '.');
     return record;
+}
+
+const sortedIds = list => list.map(Number).sort((a, b) => a - b).join(',');
+
+function differences (record, fields) {
+    return Object.entries(fields).filter(([name, value]) => Array.isArray(value)
+        ? sortedIds(record[name] ?? []) !== sortedIds(value)
+        : String(record[name]) !== String(value)).map(([name]) => name);
 }
 
 function storefrontPath (base, url) {
@@ -26,54 +35,92 @@ function storefrontPath (base, url) {
 }
 
 function blogRecords (client) {
-    const { base, find } = client;
+    const { base } = client;
     let fixturesChanged = false;
+    const urlKeys = new Map();
 
-    async function adminBlogApi (endpoint, fields, method) {
-        const record = await blogApi(client, endpoint, fields, client.token(), method);
-        if (fields) fixturesChanged = true;
+    async function adminBlogApi (endpoint, body, method) {
+        const record = await blogApi(client, endpoint, body, client.token(), method);
+        if (body) fixturesChanged = true;
         return record;
+    }
+
+    async function search (entity, field, value) {
+        const filter = 'searchCriteria[filterGroups][0][filters][0]';
+        const { items } = await adminBlogApi(collections[entity] + '?' + filter + '[field]=' + field +
+            '&' + filter + '[value]=' + encodeURIComponent(value));
+        assert.ok(Array.isArray(items), 'Mage-OS Blog did not return a list of ' + collections[entity] + '.');
+        return items;
+    }
+
+    async function find (entity, fields) {
+        const field = identityField(entity);
+        const items = await search(entity, field, fields[field]);
+        assert.ok(items.length <= 1, 'Multiple records use Blog ' + field + ' ' + fields[field] + '.');
+        return items[0];
+    }
+
+    function accept (entity, record, fields) {
+        const field = identityField(entity);
+        const different = differences(record, fields);
+        assert.ok(!different.length, 'Existing record differs from Blog fixture ' + fields[field] +
+            ' in ' + different.join(', ') + '.');
+        const id = Number(record[entity + '_id']);
+        urlKeys.set(entity + ':' + id, fields[field]);
+        return id;
     }
 
     async function findOrCreate (entity, fields) {
         const existing = await find(entity, fields);
-        if (existing !== undefined) return existing;
-        return create(entity, fields);
+        return existing ? accept(entity, existing, fields) : create(entity, fields);
     }
 
     async function create (entity, fields) {
-        await adminBlogApi(entity, fields);
+        await adminBlogApi(collections[entity], { [entity]: fields });
         const created = await find(entity, fields);
-        assert.ok(created, 'Magefan Blog did not save fixture ' + fields.identifier + '.');
-        return created;
+        assert.ok(created, 'Mage-OS Blog did not save fixture ' + fields[identityField(entity)] + '.');
+        return accept(entity, created, fields);
     }
 
-    async function links (post, field) {
-        const record = await adminBlogApi('post/' + post);
-        assert.ok(Array.isArray(record[field]), 'Magefan Blog did not return ' + field + ' for post ' + post + '.');
+    async function postById (id) {
+        const [record] = await search('post', 'post_id', id);
+        assert.ok(record, 'Mage-OS Blog did not return post ' + id + '.');
+        return record;
+    }
+
+    function linked (record, field) {
+        assert.ok(Array.isArray(record[field]), 'Mage-OS Blog did not return ' + field + ' for post ' + record.post_id + '.');
         return record[field].map(Number);
     }
 
+    const links = async (post, field) => linked(await postById(post), field);
+
     async function addLink (post, field, id) {
-        const current = await links(post, field);
+        const record = await postById(post);
+        const current = linked(record, field);
         if (current.includes(id)) return;
         const expected = [...current, id];
-        await adminBlogApi('post/' + post, { [field]: expected }, 'PUT');
+        await adminBlogApi('posts/' + post, {
+            post: { url_key: record.url_key, title: record.title, [field]: expected }
+        }, 'PUT');
         const saved = await links(post, field);
         assert.ok(saved.length === expected.length && expected.every(id => saved.includes(id)),
-            'Magefan Blog did not save ' + field + '.');
+            'Mage-OS Blog did not save ' + field + '.');
     }
 
     // Only the fields changed by a journey (or disabled by an older release) may be restored.
     async function restorePost (identity, state) {
         const fields = { ...identity, ...state };
-        const id = await find('post', identity);
-        if (id === undefined) return create('post', fields);
-        const current = await adminBlogApi('post/' + id);
-        if (Object.entries(state).some(([key, value]) => String(current[key]) !== String(value))) {
-            await adminBlogApi('post/' + id, state, 'PUT');
+        const existing = await find('post', identity);
+        if (!existing) return create('post', fields);
+        const id = accept('post', existing, identity);
+        if (differences(existing, state).length) {
+            await adminBlogApi('posts/' + id, {
+                post: { url_key: existing.url_key, title: existing.title, ...state }
+            }, 'PUT');
         }
-        assert.ok(await find('post', fields) === id, 'Could not restore ' + fields.identifier + '.');
+        const saved = await find('post', identity);
+        assert.ok(saved && accept('post', saved, fields) === id, 'Could not restore ' + fields.url_key + '.');
         return id;
     }
 
@@ -84,15 +131,14 @@ function blogRecords (client) {
         return fixture;
     }
 
-    async function resolvePaths (settings) {
-        const { route, trimSlash, storeId } = await client.configure(settings, fixturesChanged, views.length);
+    async function resolvePaths () {
+        const { route } = await client.configure(storeSettings(), fixturesChanged);
         for (const { entity, id, fixture } of views) {
-            const record = await blogApi(client, entity + '/view/' + id + '/' + storeId);
-            const url = record[entity + '_url'];
-            assert.ok(url, 'Missing storefront URL for ' + entity + ' ' + id + '.');
-            fixture.path = storefrontPath(base, url);
+            const urlKey = urlKeys.get(entity + ':' + id);
+            assert.ok(urlKey, 'Missing URL key for ' + entity + ' ' + id + '.');
+            fixture.path = storefrontPath(base, route + '/' + pathPrefixes[entity] + urlKey);
         }
-        return storefrontPath(base, route + (trimSlash === '1' ? '' : '/'));
+        return storefrontPath(base, route);
     }
 
     return { findOrCreate, restorePost, links, addLink, view, resolvePaths, path: url => storefrontPath(base, url) };
