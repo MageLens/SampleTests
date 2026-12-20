@@ -304,7 +304,7 @@ for (const runner of ['Cypress', 'Playwright']) {
         ]);
     });
 
-    test(runner + ' builds draft and private category paths from URL keys, not Magefan routes', async () => {
+    test(runner + ' builds draft and private category paths from URL keys', async () => {
         const shop = blogShop();
         const { draft, privateCategory, category } = await prepare('category', shop.client);
         assert.equal(draft.path, '/blog/magelens-demo-unreleased-trail-guide');

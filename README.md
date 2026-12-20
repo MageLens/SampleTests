@@ -2,11 +2,11 @@
 
 # MageLens Sample Tests
 
-The [Cypress](Test/Cypress) and [Playwright](Test/Playwright) projects exercise the [Magefan Blog](https://github.com/magefan/module-blog) storefront and Admin. Each test prepares and verifies its own data before navigating. Selecting the published article test creates just that article. No fixture file or separate setup command is required.
+The [Cypress](Test/Cypress) and [Playwright](Test/Playwright) projects exercise the [Mage-OS Blog](https://github.com/mage-os-lab/module-blog) storefront and Admin on Luma and, with [module-blog-hyva](https://github.com/mage-os-lab/module-blog-hyva), on Hyvä. Each test prepares and verifies its own data before navigating. Selecting the published article test creates just that article. No fixture file or separate setup command is required.
 
 ## Run with native runners
 
-Use a disposable Magento or Mage-OS shop with Magefan Blog enabled, English storefront and Admin labels, PHP, n98-magerun2 and Chrome for Testing. Run the suites sequentially if they share a shop.
+Use a disposable Magento or Mage-OS shop with `mage-os/module-blog` 2.0 installed (and `mage-os/module-blog-hyva` 1.0 on a Hyvä storefront), English storefront and Admin labels, PHP, n98-magerun2 and Chrome for Testing. Run the suites sequentially if they share a shop.
 
 Set the connection details for the local installation. The storefront URL and database host must match Magento’s configuration. `MAGENTO_ADMIN_USER` identifies an existing administrator that can access the Blog API.
 
