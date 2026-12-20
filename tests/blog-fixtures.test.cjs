@@ -204,7 +204,7 @@ for (const runner of ['Cypress', 'Playwright']) {
     test(runner + ' reads the blog route from the Mage-OS permalink setting and falls back to blog', async t => {
         const { entry, settings } = mockStore(t);
         t.mock.method(require('../Test/' + runner + '/fixtures/journeys'), 'prepareJourney',
-            (journey, client) => client.configure({}, false, 0).route);
+            (journey, client) => client.configure({}, false).route);
         const { prepare: prepareShop } = require(entry);
         assert.equal(await prepareShop('article'), 'blog');
         settings['mageos_blog/permalink/route'] = 'news';
