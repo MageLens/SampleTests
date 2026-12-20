@@ -48,7 +48,7 @@ The equivalent npm command is `npm test -- --browser "$CHROME_FOR_TESTING"`. Add
 
 ### Stable storefront configuration
 
-Both suites export `configureStore()` from `fixtures.cjs` for callers that take a configuration snapshot before a full run. With the connection settings above, call it before taking the snapshot. It verifies the target shop, applies the sidebar settings required by the suite and returns `true` if any setting changed. It creates no sample records or accounts.
+Both suites export `configureStore()` from `fixtures.cjs` for callers that take a configuration snapshot before a full run. With the connection settings above, call it before taking the snapshot. It verifies the target shop, enables the blog and returns `true` if any setting changed. It creates no sample records or accounts.
 
 Native Cypress and Playwright runs need no extra command. Each journey still prepares and verifies its own prerequisites.
 

@@ -1,7 +1,7 @@
 // Copyright (c)  MageLens
 
 const { blogRecords } = require('./records');
-const { sidebarSettings } = require('./sidebar');
+const { storeSettings } = require('./store');
 const { archiveFixtures } = require('./archive');
 const { categories } = require('./categories');
 const { taggedPost, tagListing } = require('./tags');
@@ -25,17 +25,13 @@ const journeys = {
     publication: async (records, client) => ({ admin: await client.editor(), publication: await publicationDraft(records) })
 };
 
-function suiteSidebarSettings () {
-    return Object.assign({}, ...Object.keys(journeys).map(sidebarSettings));
-}
-
 async function prepareJourney (journey, client) {
     if (!Object.hasOwn(journeys, journey)) throw new Error('Unknown Blog journey: ' + journey);
     const records = blogRecords(client);
     const blog = await journeys[journey](records, client);
-    blog.path = await records.resolvePaths(sidebarSettings(journey));
+    blog.path = await records.resolvePaths(storeSettings());
     if (blog.invalidMarkup) await verifyInvalidMarkup(client, blog.invalidMarkup);
     return blog;
 }
 
-module.exports = { prepareJourney, suiteSidebarSettings };
+module.exports = { prepareJourney };

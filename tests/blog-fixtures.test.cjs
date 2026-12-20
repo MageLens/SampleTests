@@ -4,6 +4,7 @@ const assert = require('node:assert/strict');
 const { test } = require('node:test');
 
 const base = new URL('https://shop.test/');
+const enabled = { 'mageos_blog/general/enabled': '1' };
 
 // Model only the post operations needed for isolated article and archive tests.
 function postFixtures () {
@@ -29,8 +30,8 @@ function postFixtures () {
             assert.equal(url.pathname, '/rest/V1/blog/post/view/1/7');
             return { status: 200, content: '{"post_url":"/blog/article"}' };
         },
-        configure (sidebar) {
-            settings.push(sidebar);
+        configure (store) {
+            settings.push(store);
             return { route: 'blog', trimSlash: '1', storeId: 7 };
         }
     };
@@ -39,7 +40,7 @@ function postFixtures () {
 
 for (const runner of ['Cypress', 'Playwright']) {
     const { prepareJourney: prepare } = require('../Test/' + runner + '/fixtures/journeys');
-    const { sidebarSettings, configureSidebar } = require('../Test/' + runner + '/fixtures/sidebar');
+    const { storeSettings, configureSettings } = require('../Test/' + runner + '/fixtures/store');
 
     function mockStore (t, shop = { host: 'db', url: base.href }) {
         const original = process.env;
@@ -105,7 +106,7 @@ for (const runner of ['Cypress', 'Playwright']) {
         assert.deepEqual(sent, [ca, ca]);
     });
 
-    test(runner + ' verifies the shop and configures the whole suite once without creating records', t => {
+    test(runner + ' verifies the shop and enables the blog once without creating records', t => {
         const shop = { host: 'other', url: 'https://other.test/' };
         const { entry, settings, writes, cleans } = mockStore(t, shop);
         const { configureStore } = require(entry);
@@ -116,33 +117,23 @@ for (const runner of ['Cypress', 'Playwright']) {
         shop.url = base.href;
 
         assert.equal(configureStore(), true);
-        assert.deepEqual(settings, {
-            'mfblog/sidebar/categories/enabled': '1',
-            'mfblog/sidebar/search/enabled': '1',
-            'mfblog/sidebar/archive/enabled': '1',
-            'mfblog/sidebar/archive/group_by': 'month_year',
-            'mfblog/sidebar/archive/format_date': 'F Y',
-            'mfblog/sidebar/tag_claud/enabled': '1',
-            'mfblog/sidebar/tag_claud/animated': '1',
-            'mfblog/sidebar/tag_claud/cloud_height': '180',
-            'mfblog/sidebar/rss_feed/enabled': '1'
-        });
+        assert.deepEqual(settings, enabled);
         assert.equal(configureStore(), false);
-        assert.equal(writes.length, Object.keys(settings).length);
+        assert.deepEqual(writes, ['mageos_blog/general/enabled']);
         assert.deepEqual(cleans, [['config', 'full_page']]);
     });
 
-    for (const [journey, widget] of [['search', 'search'], ['emptySearch', 'search'], ['category', 'categories']]) {
-        test(runner + ' enables and verifies only the ' + widget + ' widget for ' + journey, async () => {
-            const path = 'mfblog/sidebar/' + widget + '/enabled';
+    for (const journey of ['article', 'search', 'category']) {
+        test(runner + ' enables and verifies the blog switch for ' + journey, async () => {
+            const path = 'mageos_blog/general/enabled';
             const commands = [];
-            let enabled = '0';
-            const php = (script, [command, setting, value]) => {
+            let value = '0';
+            const php = (script, [command, setting, newValue]) => {
                 assert.equal(script, 'bin/magento');
                 assert.equal(setting, path);
                 commands.push(command);
-                if (command === 'config:set') enabled = value;
-                return enabled;
+                if (command === 'config:set') value = newValue;
+                return value;
             };
             const client = {
                 base,
@@ -152,12 +143,12 @@ for (const runner of ['Cypress', 'Playwright']) {
                     status: 200, content: '{"categories":[7],"post_url":"/post","category_url":"/category"}'
                 }),
                 configure (settings) {
-                    configureSidebar(settings, php);
+                    configureSettings(settings, php);
                     return { route: 'blog', trimSlash: '1', storeId: 7 };
                 }
             };
             await prepare(journey, client);
-            assert.equal(enabled, '1');
+            assert.equal(value, '1');
             assert.deepEqual(commands, ['config:show', 'config:set', 'config:show']);
             commands.length = 0;
             await prepare(journey, client);
@@ -165,28 +156,28 @@ for (const runner of ['Cypress', 'Playwright']) {
         });
     }
 
-    test(runner + ' rejects sidebar writes that leave a required widget disabled', () => {
-        for (const journey of ['search', 'emptySearch', 'category']) {
-            assert.throws(() => configureSidebar(sidebarSettings(journey), () => '0'), /Could not prepare/);
-        }
+    test(runner + ' rejects a store write that leaves the blog disabled', () => {
+        assert.throws(() => configureSettings(storeSettings(), () => '0'), /Could not prepare/);
     });
 
-    test(runner + ' leaves search and categories alone for unrelated journeys', () => {
-        for (const journey of ['article', 'htmlAudit', 'tag', 'archive', 'tagCloud', 'feed', 'editor', 'publication']) {
-            const settings = sidebarSettings(journey);
-            assert.equal(settings['mfblog/sidebar/search/enabled'], undefined);
-            assert.equal(settings['mfblog/sidebar/categories/enabled'], undefined);
-        }
+    test(runner + ' reads the blog route from the Mage-OS permalink setting and falls back to blog', async t => {
+        const { entry, settings } = mockStore(t);
+        t.mock.method(require('../Test/' + runner + '/fixtures/journeys'), 'prepareJourney',
+            (journey, client) => client.configure({}, false, 0).route);
+        const { prepare: prepareShop } = require(entry);
+        assert.equal(await prepareShop('article'), 'blog');
+        settings['mageos_blog/permalink/route'] = 'news';
+        assert.equal(await prepareShop('article'), 'news');
     });
 
-    test(runner + ' creates and reuses only the selected article without configuring widgets', async () => {
+    test(runner + ' creates and reuses only the selected article with the blog switch', async () => {
         const { client, posts, settings } = postFixtures();
         const first = await prepare('article', client);
         assert.equal(first.published.path, '/blog/article');
         assert.deepEqual(await prepare('article', client), first);
         assert.equal(posts.length, 1);
         assert.equal(posts[0].title, first.published.title);
-        assert.deepEqual(settings, [{}, {}]);
+        assert.deepEqual(settings, [enabled, enabled]);
     });
 
     test(runner + ' stops when the new article cannot be verified', async () => {
@@ -215,29 +206,21 @@ for (const runner of ['Cypress', 'Playwright']) {
             [archive.otherMonth.title, 1, '2016-05'],
             [archive.draft.title, 0, '2016-04']
         ]);
-        assert.deepEqual(settings, [{
-            'mfblog/sidebar/archive/enabled': '1',
-            'mfblog/sidebar/archive/group_by': 'month_year',
-            'mfblog/sidebar/archive/format_date': 'F Y'
-        }]);
+        assert.deepEqual(settings, [enabled]);
     });
 
-    test(runner + ' requests an enabled animated tag cloud before browsing', async () => {
-        let sidebar;
+    test(runner + ' requests the blog switch before browsing the tag cloud', async () => {
+        let store;
         await prepare('tagCloud', {
             base,
             find: entity => entity === 'post' ? 42 : 7,
             token: () => 'token',
             send: async () => ({ status: 200, content: '{"tags":[7],"post_url":"/post","tag_url":"/tag"}' }),
             configure (settings) {
-                sidebar = settings;
+                store = settings;
                 return { route: 'blog', trimSlash: '1', storeId: 7 };
             }
         });
-        assert.deepEqual(sidebar, {
-            'mfblog/sidebar/tag_claud/enabled': '1',
-            'mfblog/sidebar/tag_claud/animated': '1',
-            'mfblog/sidebar/tag_claud/cloud_height': '180'
-        });
+        assert.deepEqual(store, enabled);
     });
 }
