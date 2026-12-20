@@ -39,7 +39,10 @@ function blogShop () {
             return reject(400, 'The ' + key + ' is already used.');
         }
         const defaults = collection === 'posts' ? { category_ids: [], tag_ids: [] } : {};
-        const saved = { ...defaults, [singular + '_id']: id ?? rows.length + 1, ...rows[index], ...record };
+        const typed = { ...record };
+        if ('is_active' in typed) typed.is_active = Boolean(typed.is_active);
+        if ('status' in typed) typed.status = Number(typed.status);
+        const saved = { ...defaults, [singular + '_id']: id ?? rows.length + 1, ...rows[index], ...typed };
         if (!shop.dropWrites) {
             if (index < 0) rows.push(saved); else rows[index] = saved;
         }
@@ -56,6 +59,11 @@ function blogShop () {
 
     shop.send = (url, method, headers, body) => {
         requests.push({ method, path: url.pathname, body: body && JSON.parse(body) });
+        const page = url.pathname.match(/^\/blog\/([^/]+)$/);
+        if (page && method === 'GET') {
+            const post = stored.posts.find(row => row.url_key === page[1] && row.status === 2);
+            return post ? { status: 200, content: '<html><body>' + post.content + '</body></html>' } : reject(404, 'Not found.');
+        }
         const route = url.pathname.match(/^\/rest\/V1\/blog\/(posts|categories|tags|authors)(?:\/(\d+))?$/);
         if (!route) return reject(404, 'Request does not match any route.');
         if (headers.Authorization !== 'Bearer token') return reject(401, 'Consumer is not authorized.');
@@ -68,6 +76,7 @@ function blogShop () {
     shop.client = {
         base,
         token: () => 'token',
+        editor: async () => ({ user: 'editor' }),
         send: (...args) => shop.send(...args),
         configure (store, fixturesChanged) {
             settings.push([store, fixturesChanged]);
@@ -221,7 +230,7 @@ for (const runner of ['Cypress', 'Playwright']) {
         assert.deepEqual(shop.settings, []);
     });
 
-    test(runner + ' rejects HTML when the storefront strips the duplicate attribute', async () => {
+    test(runner + ' the HTML example fails when the storefront drops the duplicate class', async () => {
         const shop = blogShop();
         const send = shop.send;
         shop.client.send = (url, ...args) => {
@@ -230,19 +239,59 @@ for (const runner of ['Cypress', 'Playwright']) {
             assert.match(content, /class="example" class="duplicate"/);
             return { status: 200, content: content.replace(' class="duplicate"', '') };
         };
-        await assert.rejects(prepare('htmlAudit', shop.client), /did not reach the storefront HTML source/);
+        await assert.rejects(prepare('htmlAudit', shop.client),
+            { message: 'The invalid markup example did not reach the storefront HTML source.' });
     });
 
-    test(runner + ' prepares only the monthly archive and its three posts', async () => {
+    test(runner + ' the HTML example fails when the storefront does not serve the article', async () => {
         const shop = blogShop();
-        const { archive } = await prepare('archive', shop.client);
-        assert.deepEqual(shop.stored.posts.map(post => [post.title, post.status, post.publish_date.slice(0, 7)]), [
-            [archive.published.title, 2, '2016-04'],
-            [archive.otherMonth.title, 2, '2016-05'],
-            [archive.draft.title, 0, '2016-04']
-        ]);
-        assert.deepEqual(shop.settings, [[enabled, true]]);
+        const send = shop.send;
+        shop.client.send = (url, ...args) => url.pathname === '/blog/magelens-demo-invalid-html'
+            ? reject(404, 'Not found.') : send(url, ...args);
+        await assert.rejects(prepare('htmlAudit', shop.client), { message: /Could not open the invalid markup article/ });
     });
+
+    test(runner + ' unknown journey is rejected before any request', async () => {
+        const shop = blogShop();
+        for (const journey of ['archive', 'tagCloud', 'unknown']) {
+            await assert.rejects(prepare(journey, shop.client), { message: 'Unknown Blog journey: ' + journey });
+        }
+        assert.deepEqual(shop.requests, []);
+    });
+
+    const created = {
+        article: ['magelens-demo-day-hike'],
+        htmlAudit: ['magelens-demo-invalid-html'],
+        category: [
+            'magelens-demo-day-hike', 'magelens-demo-store-a-bicycle', 'magelens-demo-unreleased-trail-guide',
+            'magelens-demo-trail-guides', 'magelens-demo-editorial-planning'
+        ],
+        search: ['magelens-demo-day-hike', 'magelens-demo-store-a-bicycle'],
+        emptySearch: ['magelens-demo-unreleased-trail-guide'],
+        tag: [
+            'magelens-demo-day-hike', 'magelens-demo-hiking-essentials', 'magelens-demo-store-a-bicycle',
+            'magelens-demo-unreleased-trail-guide', 'magelens-demo-first-aid-kit'
+        ],
+        author: [
+            'magelens-demo-trail-writer', 'magelens-demo-read-a-trail-map', 'magelens-demo-store-a-bicycle'
+        ],
+        feed: ['magelens-demo-day-hike', 'magelens-demo-unreleased-trail-guide'],
+        editor: ['magelens-demo-unreleased-trail-guide'],
+        publication: ['magelens-demo-pack-a-rain-jacket']
+    };
+
+    for (const [journey, keys] of Object.entries(created)) {
+        test(runner + ' every journey prepares only its own records: ' + journey, async () => {
+            const shop = blogShop();
+            const blog = await prepare(journey, shop.client);
+            const posted = shop.requests.filter(request => request.method === 'POST').map(request => {
+                const [record] = Object.values(request.body);
+                return record.url_key ?? record.slug;
+            });
+            assert.deepEqual(posted, keys);
+            assert.equal(blog.path, '/blog');
+        });
+    }
 
     test(runner + ' links the category to its posts through the REST API', async () => {
         const shop = blogShop();
@@ -255,10 +304,74 @@ for (const runner of ['Cypress', 'Playwright']) {
         ]);
     });
 
-    test(runner + ' requests the blog switch before browsing the tag cloud', async () => {
+    test(runner + ' builds draft and private category paths from URL keys, not Magefan routes', async () => {
         const shop = blogShop();
-        await prepare('tagCloud', shop.client);
-        assert.deepEqual(shop.settings, [[enabled, true]]);
+        const { draft, privateCategory, category } = await prepare('category', shop.client);
+        assert.equal(draft.path, '/blog/magelens-demo-unreleased-trail-guide');
+        assert.equal(category.path, '/blog/category/magelens-demo-trail-guides');
+        assert.equal(privateCategory.path, '/blog/category/magelens-demo-editorial-planning');
+        assert.deepEqual(shop.stored.categories.map(row => [row.url_key, row.is_active]), [
+            ['magelens-demo-trail-guides', true], ['magelens-demo-editorial-planning', false]
+        ]);
+        assert.deepEqual(shop.stored.posts.map(row => row.status), [2, 2, 0]);
+        const publication = (await prepare('publication', shop.client)).publication;
+        assert.equal(publication.path, '/blog/magelens-demo-pack-a-rain-jacket');
+    });
+
+    test(runner + ' the publication draft starts unpublished and the editor is returned', async () => {
+        const shop = blogShop();
+        const { admin, publication } = await prepare('publication', shop.client);
+        assert.deepEqual(admin, { user: 'editor' });
+        assert.deepEqual(publication, {
+            title: 'How to pack a rain jacket (MageLens demo)',
+            body: 'Keep a waterproof layer within easy reach.',
+            path: '/blog/magelens-demo-pack-a-rain-jacket'
+        });
+        assert.deepEqual(shop.stored.posts.map(row => [row.status, row.publish_date]), [[0, '2020-01-15 12:00:00']]);
+    });
+
+    test(runner + ' links the tag to its posts and keeps the unrelated post out', async () => {
+        const shop = blogShop();
+        const { tag, taggedArticle, published, draft, unrelated } = await prepare('tag', shop.client);
+        assert.equal(tag.path, '/blog/tag/magelens-demo-hiking-essentials');
+        assert.equal(taggedArticle.path, '/blog/magelens-demo-first-aid-kit');
+        const rows = Object.fromEntries(shop.stored.posts.map(row => [row.post_id, row.tag_ids]));
+        assert.deepEqual(rows[published.id], [tag.id]);
+        assert.deepEqual(rows[draft.id], [tag.id]);
+        assert.deepEqual(rows[unrelated.id], []);
+    });
+
+    test(runner + ' the author journey creates one author with one published article', async () => {
+        const shop = blogShop();
+        const { author, published, unrelated, path } = await prepare('author', shop.client);
+        assert.equal(path, '/blog');
+        assert.deepEqual(shop.stored.authors.map(row => [row.slug, row.name, row.is_active]), [
+            ['magelens-demo-trail-writer', 'Trail Writer (MageLens demo)', true]
+        ]);
+        assert.deepEqual(author, { name: 'Trail Writer (MageLens demo)', path: '/blog/author/magelens-demo-trail-writer' });
+        const [writer] = shop.stored.authors;
+        const byUrlKey = Object.fromEntries(shop.stored.posts.map(row => [row.url_key, row]));
+        assert.equal(byUrlKey['magelens-demo-read-a-trail-map'].author_id, writer.author_id);
+        assert.equal(byUrlKey['magelens-demo-read-a-trail-map'].status, 2);
+        assert.equal(byUrlKey['magelens-demo-store-a-bicycle'].author_id, undefined);
+        assert.equal(published.path, '/blog/magelens-demo-read-a-trail-map');
+        assert.equal(published.title, 'How to read a trail map (MageLens demo)');
+        assert.equal(unrelated.title, 'How to store a bicycle (MageLens demo)');
+        assert.equal(typeof published.body, 'string');
+    });
+
+    test(runner + ' sends booleans for is_active and numbers for status like the live API returns them', async () => {
+        const shop = blogShop();
+        await prepare('category', shop.client);
+        await prepare('author', shop.client);
+        await prepare('tag', shop.client);
+        const bodies = shop.requests.filter(request => request.method === 'POST').map(request => Object.values(request.body)[0]);
+        for (const record of bodies) {
+            if ('is_active' in record) assert.equal(typeof record.is_active, 'boolean');
+            if ('status' in record) assert.equal(typeof record.status, 'number');
+            if ('store_ids' in record) assert.deepEqual(record.store_ids, [0]);
+        }
+        assert.ok(bodies.every(record => !('identifier' in record) && !('publish_time' in record) && !('categories' in record)));
     });
 
     describe(runner + ' REST records', () => {
@@ -297,9 +410,9 @@ for (const runner of ['Cypress', 'Playwright']) {
         test('findOrCreate uses the singular body key for every record type', async () => {
             const shop = blogShop();
             const records = blogRecords(shop.client);
-            await records.findOrCreate('category', { url_key: 'trail', title: 'Trail', store_ids: [0], is_active: 1 });
-            await records.findOrCreate('tag', { url_key: 'hiking', title: 'Hiking', store_ids: [0], is_active: 1 });
-            await records.findOrCreate('author', { slug: 'mara', name: 'Mara', is_active: 1 });
+            await records.findOrCreate('category', { url_key: 'trail', title: 'Trail', store_ids: [0], is_active: true });
+            await records.findOrCreate('tag', { url_key: 'hiking', title: 'Hiking', store_ids: [0], is_active: true });
+            await records.findOrCreate('author', { slug: 'mara', name: 'Mara', is_active: true });
             assert.deepEqual(shop.requests.filter(request => request.method === 'POST').map(request => request.path), [
                 '/rest/V1/blog/categories', '/rest/V1/blog/tags', '/rest/V1/blog/authors'
             ]);
@@ -364,9 +477,9 @@ for (const runner of ['Cypress', 'Playwright']) {
             const shop = blogShop();
             const records = blogRecords(shop.client);
             const post = await records.findOrCreate('post', day);
-            const category = await records.findOrCreate('category', { url_key: 'trail', title: 'T', store_ids: [0], is_active: 1 });
-            const tag = await records.findOrCreate('tag', { url_key: 'hiking', title: 'H', store_ids: [0], is_active: 1 });
-            const author = await records.findOrCreate('author', { slug: 'mara', name: 'Mara', is_active: 1 });
+            const category = await records.findOrCreate('category', { url_key: 'trail', title: 'T', store_ids: [0], is_active: true });
+            const tag = await records.findOrCreate('tag', { url_key: 'hiking', title: 'H', store_ids: [0], is_active: true });
+            const author = await records.findOrCreate('author', { slug: 'mara', name: 'Mara', is_active: true });
             const fixtures = [
                 records.view('post', post, {}), records.view('category', category, {}),
                 records.view('tag', tag, {}), records.view('author', author, {})

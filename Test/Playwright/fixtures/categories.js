@@ -9,16 +9,16 @@ async function categories (records) {
     const title = 'Trail guides (MageLens demo)';
     const id = await records.findOrCreate('category', {
         url_key: 'magelens-demo-trail-guides', title, store_ids: [0],
-        is_active: 1
+        is_active: true
     });
     for (const post of [published, draft]) await records.addLink(post.id, 'category_ids', id);
     const category = records.view('category', id, { title });
 
     const privateId = await records.findOrCreate('category', {
         url_key: 'magelens-demo-editorial-planning', title: 'Editorial planning (MageLens demo)',
-        store_ids: [0], is_active: 0
+        store_ids: [0], is_active: false
     });
-    const privateCategory = { path: records.path('blog/category/view/id/' + privateId) };
+    const privateCategory = records.view('category', privateId, {});
     return { published, unrelated, draft, category, privateCategory };
 }
 

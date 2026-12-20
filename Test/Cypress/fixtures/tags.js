@@ -7,7 +7,7 @@ async function taggedPost (records) {
     const published = await publishedPost(records);
     const title = 'Hiking essentials (MageLens demo)';
     const id = await records.findOrCreate('tag', {
-        url_key: 'magelens-demo-hiking-essentials', title, store_ids: [0], is_active: 1
+        url_key: 'magelens-demo-hiking-essentials', title, store_ids: [0], is_active: true
     });
     await records.addLink(published.id, 'tag_ids', id);
     return { published, tag: records.view('tag', id, { id, title }) };
@@ -30,4 +30,4 @@ async function tagListing (records) {
     return { published, tag, unrelated, draft, taggedArticle };
 }
 
-module.exports = { taggedPost, tagListing };
+module.exports = { tagListing };

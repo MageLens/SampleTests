@@ -1,9 +1,9 @@
 // Copyright (c)  MageLens
 
 const { blogRecords } = require('./records');
-const { archiveFixtures } = require('./archive');
+const { authorArticles } = require('./authors');
 const { categories } = require('./categories');
-const { taggedPost, tagListing } = require('./tags');
+const { tagListing } = require('./tags');
 const {
     search, publishedPost, unrelatedPost, draftPost, publicationDraft, invalidMarkupPost, verifyInvalidMarkup
 } = require('./posts');
@@ -17,8 +17,7 @@ const journeys = {
     }),
     emptySearch: async records => ({ draft: await draftPost(records), search }),
     tag: tagListing,
-    archive: archiveFixtures,
-    tagCloud: taggedPost,
+    author: authorArticles,
     feed: async records => ({ published: await publishedPost(records), draft: await draftPost(records) }),
     editor: async (records, client) => ({ admin: await client.editor(), draft: await draftPost(records) }),
     publication: async (records, client) => ({ admin: await client.editor(), publication: await publicationDraft(records) })

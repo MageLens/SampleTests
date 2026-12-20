@@ -29,7 +29,7 @@ async function draftPost (records) {
         url_key: 'magelens-demo-unreleased-trail-guide', title, store_ids: [0],
         status: 0, content: '<p>This draft is private.</p>'
     });
-    return { id, title, path: records.path('blog/post/view/id/' + id) };
+    return records.view('post', id, { id, title });
 }
 
 async function publicationDraft (records) {
@@ -41,7 +41,7 @@ async function publicationDraft (records) {
     }, {
         status: 0, publish_date: '2020-01-15 12:00:00', content: '<p>' + body + '</p>'
     });
-    return { title, body, path: records.path('blog/post/view/id/' + id) };
+    return records.view('post', id, { title, body });
 }
 
 const invalidMarkupBody = 'Check the fit before heading out.';
