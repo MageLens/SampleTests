@@ -8,9 +8,9 @@ const { readFileSync } = require('node:fs');
 const http = require('node:http');
 const https = require('node:https');
 
-const { prepareJourney, suiteSidebarSettings } = require('./fixtures/journeys');
+const { prepareJourney } = require('./fixtures/journeys');
 const { storefrontPath } = require('./fixtures/records');
-const { configureSidebar } = require('./fixtures/sidebar');
+const { storeSettings, configureSettings } = require('./fixtures/store');
 
 const env = process.env;
 const administrator = env.MAGENTO_ADMIN_USER;
@@ -47,28 +47,6 @@ function readValue (sql) {
 
 function sqlString (value) {
     return '_utf8mb4 0x' + Buffer.from(String(value)).toString('hex');
-}
-
-function findFixture (prefix, entity, fields) {
-    const table = prefix + 'magefan_blog_' + entity;
-    const id = entity + '_id';
-    const checks = Object.entries(fields).map(([field, value]) => {
-        if (Array.isArray(value)) {
-            const link = field === 'store_ids' ? 'store_id' : 'category_id';
-            const suffix = field === 'store_ids' ? '_store' : '_category';
-            return "(SELECT COALESCE(GROUP_CONCAT(" + link + " ORDER BY " + link + "), '') FROM " +
-                table + suffix + ' WHERE ' + id + ' = fixture.' + id + ') = ' +
-                (value.length ? sqlString(value.join(',')) : "''");
-        }
-        return 'BINARY fixture.' + field + ' = ' + sqlString(value);
-    });
-    const records = readValue("(SELECT COALESCE(JSON_ARRAYAGG(JSON_OBJECT('id', fixture." + id +
-        ", 'matches', (" + checks.join(' AND ') + '))), JSON_ARRAY()) FROM ' + table +
-        ' fixture WHERE fixture.identifier = ' + sqlString(fields.identifier) + ')');
-    assert.ok(records.length <= 1, 'Multiple records use Blog URL key ' + fields.identifier + '.');
-    if (!records.length) return undefined;
-    assert.equal(Number(records[0].matches), 1, 'Existing record differs from Blog fixture ' + fields.identifier + '.');
-    return Number(records[0].id);
 }
 
 function request (connection, url, method, headers = {}, body) {
@@ -168,17 +146,17 @@ function connect (base) {
     return { base, options, transport: base.protocol === 'https:' ? https : http };
 }
 
-function applySidebar (settings) {
-    const changed = configureSidebar(settings, php);
+function applyStore (settings) {
+    const changed = configureSettings(settings, php);
     if (changed) php('bin/magento', ['cache:clean', 'config', 'full_page']);
     return changed;
 }
 
-// Callers that need a stable store configuration can apply all widget settings
+// Callers that need a stable store configuration can enable the blog
 // before the suite. Records and editor accounts still belong to each journey.
 function configureStore () {
     verifyShop();
-    return applySidebar(suiteSidebarSettings());
+    return applyStore(storeSettings());
 }
 
 async function prepare (journey) {
@@ -194,16 +172,12 @@ async function prepare (journey) {
         return token;
     }
 
-    function configure (sidebarSettings, fixturesChanged, hasViews) {
-        const sidebarChanged = applySidebar(sidebarSettings);
-        if (fixturesChanged && !sidebarChanged) php('bin/magento', ['cache:clean', 'full_page']);
+    function configure (settings, fixturesChanged) {
+        const storeChanged = applyStore(settings);
+        if (fixturesChanged && !storeChanged) php('bin/magento', ['cache:clean', 'full_page']);
         // config:show prints saved overrides; these are the pinned module defaults.
-        const route = php('bin/magento', ['config:show', 'mfblog/permalink/route']) || 'blog';
-        const trimSlash = php('bin/magento', ['config:show', 'mfblog/permalink/redirect_to_no_slash']) || '1';
-        const storeId = hasViews && readValue('(SELECT group_info.default_store_id FROM ' + prefix +
-            'store_website website JOIN ' + prefix + 'store_group group_info ON group_info.group_id = ' +
-            'website.default_group_id WHERE website.is_default = 1)');
-        return { route, trimSlash, storeId };
+        const route = php('bin/magento', ['config:show', 'mageos_blog/permalink/route']) || 'blog';
+        return { route };
     }
 
     try {
@@ -212,7 +186,6 @@ async function prepare (journey) {
             send: (...args) => request(connection, ...args),
             token: adminToken,
             editor: () => prepareBlogEditor(connection, prefix),
-            find: (entity, fields) => findFixture(prefix, entity, fields),
             configure
         });
     } finally {

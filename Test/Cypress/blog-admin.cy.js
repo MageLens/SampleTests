@@ -5,12 +5,12 @@ const { signInToAdmin } = require('./helpers/admin/sign-in');
 const { openBlogPosts, filterPostsByTitle, seeDisabledDraft, openDraft } = require('./helpers/blog/admin/posts');
 const { seeUnpublishedDraft, savePostStatus } = require('./helpers/blog/admin/post-editor');
 const { followDraftLink, seeArticle } = require('./helpers/blog/article');
-const { openBlog, seeBlog } = require('./helpers/blog/home');
+const { openBlog, seePageNotFound } = require('./helpers/blog/home');
 const { readArticle } = require('./helpers/blog/listing');
 
-describe('Magefan Blog Admin', () => {
+describe('Mage-OS Blog Admin', () => {
     it('lets an editor find and open a draft that storefront readers cannot access', withBlog('editor', ({
-        path, admin, draft
+        admin, draft
     }) => {
         signInToAdmin(admin);
         openBlogPosts();
@@ -20,7 +20,7 @@ describe('Magefan Blog Admin', () => {
         seeUnpublishedDraft(draft);
 
         followDraftLink(draft);
-        seeBlog(path);
+        seePageNotFound();
     }));
 
     it('lets an editor publish a draft and take it offline again', withBlog('publication', ({ path, admin, publication }) => {
@@ -49,7 +49,7 @@ describe('Magefan Blog Admin', () => {
             cy.visit(editorPath);
             savePostStatus(false);
             followDraftLink(publication);
-            seeBlog(path);
+            seePageNotFound();
         });
     }));
 });

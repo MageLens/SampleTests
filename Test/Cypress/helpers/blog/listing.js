@@ -1,8 +1,8 @@
 // Copyright (c)  MageLens
 
-const articleLinks = '.post-list .post-title a';
+const articleLinks = '.mageos-blog-card__title a';
 const articleTitle = article => cy.contains('main ' + articleLinks, article.title);
-const nextPageLink = '.toolbar-blog-posts :is(.pages-item-next a, a.pages-item-next)[href]:not([aria-disabled="true"])';
+const nextPageLink = '.mageos-blog-pagination a[rel="next"]';
 
 /** Verify that a seeded article is visible in the current listing.
  * @param {{title: string, body?: string}} article Fixture article from this run.

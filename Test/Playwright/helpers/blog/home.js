@@ -11,12 +11,12 @@ async function openBlog (page, path) {
     expect(response.ok()).toBe(true);
 }
 
-/** Verify that the reader was returned to the blog after trying unavailable content.
+/** Verify the reader sees the store's page-not-found page instead of unavailable content.
  * @param {import("@playwright/test").Page} page Storefront page for this scenario.
- * @param {string} path Store-relative blog home path.
  */
-async function seeBlog (page, path) {
-    await expect(page).toHaveURL(url => url.pathname === path);
+async function seePageNotFound (page) {
+    await expect(page).toHaveTitle('404 Not Found');
+    await expect(page.locator('main h1')).toContainText('Whoops, our bad...');
 }
 
-module.exports = { openBlog, seeBlog };
+module.exports = { openBlog, seePageNotFound };

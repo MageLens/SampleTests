@@ -1,16 +1,16 @@
 // Copyright (c)  MageLens
 
 const { withBlog } = require('./helpers/blog/fixtures');
-const { openBlog, seeBlog } = require('./helpers/blog/home');
+const { openBlog, seePageNotFound } = require('./helpers/blog/home');
 const { seeArticleInList, readArticle, seeArticleExcluded } = require('./helpers/blog/listing');
 const { seeArticle, followDraftLink } = require('./helpers/blog/article');
 const { browseCategory, seeCategory, followPrivateCategoryLink } = require('./helpers/blog/category');
 const { searchBlog, seeSearchResults, seeArticleInSearchResults, seeNoSearchResults } = require('./helpers/blog/search');
-const { browseTag, seeTag, seeAnimatedTagCloud } = require('./helpers/blog/tag');
-const { browseArchive, seeArchive } = require('./helpers/blog/archive');
+const { browseTag, seeTag } = require('./helpers/blog/tag');
+const { browseAuthor, seeAuthor } = require('./helpers/blog/author');
 const { seePublishedArticleInFeed } = require('./helpers/blog/feed');
 
-describe('Magefan Blog', () => {
+describe('Mage-OS Blog', () => {
     it('lets a reader open a published article from the blog', withBlog('article', ({ path, published }) => {
         openBlog(path);
         readArticle(published);
@@ -34,9 +34,9 @@ describe('Magefan Blog', () => {
         seeArticleExcluded(unrelated);
         seeArticleExcluded(draft);
         followDraftLink(draft);
-        seeBlog(path);
+        seePageNotFound();
         followPrivateCategoryLink(privateCategory);
-        seeBlog(path);
+        seePageNotFound();
     }));
 
     it('lets a reader find an article by its body text', withBlog('search', ({ path, published, unrelated, search }) => {
@@ -70,20 +70,13 @@ describe('Magefan Blog', () => {
         seeArticle(taggedArticle);
     }));
 
-    it('lets a reader find a published article in a monthly archive', withBlog('archive', ({ path, archive }) => {
+    it('lets a reader open an author\'s published articles', withBlog('author', ({ path, author, published, unrelated }) => {
         openBlog(path);
-        browseArchive(archive.month);
-        seeArchive(archive.month);
-        seeArticleInList(archive.published);
-        seeArticleExcluded(archive.otherMonth);
-        seeArticleExcluded(archive.draft);
-        readArticle(archive.published);
-        seeArticle(archive.published);
-    }));
-
-    it('draws the animated tag cloud for a published topic', withBlog('tagCloud', ({ path, tag }) => {
-        openBlog(path);
-        seeAnimatedTagCloud(tag);
+        readArticle(published);
+        browseAuthor(author);
+        seeAuthor(author);
+        seeArticleInList(published);
+        seeArticleExcluded(unrelated);
     }));
 
     it('offers an RSS feed with links to published articles', withBlog('feed', ({ path, published, draft }) => {

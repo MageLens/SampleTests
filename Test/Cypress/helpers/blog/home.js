@@ -5,9 +5,10 @@ function openBlog (path) {
     return cy.visit(path);
 }
 
-/** Verify that the reader was returned to the blog after trying unavailable content. */
-function seeBlog (path) {
-    return cy.location('pathname').should('eq', path);
+/** Verify the reader sees the store's page-not-found page instead of unavailable content. */
+function seePageNotFound () {
+    cy.title().should('eq', '404 Not Found');
+    return cy.get('main h1').should('contain.text', 'Whoops, our bad...');
 }
 
-module.exports = { openBlog, seeBlog };
+module.exports = { openBlog, seePageNotFound };

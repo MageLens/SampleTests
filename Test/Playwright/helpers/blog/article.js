@@ -8,7 +8,7 @@ const { expect } = require('@playwright/test');
  */
 async function seeArticle (page, article) {
     await expect(page.locator('main h1')).toContainText(article.title);
-    await expect(page.locator('main .post-content')).toContainText(article.body);
+    await expect(page.locator('main .mageos-blog-post__content')).toContainText(article.body);
 }
 
 /** Try the direct storefront route of a seeded draft as a guest.
@@ -16,8 +16,7 @@ async function seeArticle (page, article) {
  * @param {{path: string}} draft Fixture draft with a store-relative route.
  */
 async function followDraftLink (page, draft) {
-    const response = await page.goto(draft.path);
-    expect(response.ok()).toBe(true);
+    await page.goto(draft.path);
 }
 
 module.exports = { seeArticle, followDraftLink };

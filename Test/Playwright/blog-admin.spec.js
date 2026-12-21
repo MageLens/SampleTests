@@ -6,17 +6,17 @@ const { signInToAdmin } = require('./helpers/admin/sign-in');
 const { openBlogPosts, filterPostsByTitle, seeDisabledDraft, openDraft } = require('./helpers/blog/admin/posts');
 const { seeUnpublishedDraft, savePostStatus } = require('./helpers/blog/admin/post-editor');
 const { followDraftLink, seeArticle } = require('./helpers/blog/article');
-const { openBlog, seeBlog } = require('./helpers/blog/home');
+const { openBlog, seePageNotFound } = require('./helpers/blog/home');
 const { readArticle } = require('./helpers/blog/listing');
 
 // Playwright traces record form input, including the Admin password.
 test.use({ trace: 'off' });
 
-test.describe('Magefan Blog Admin', () => {
+test.describe('Mage-OS Blog Admin', () => {
     test.describe.configure({ timeout: 180000 });
 
     test('lets an editor find and open a draft that storefront readers cannot access', async ({ page, baseURL }) => {
-        const { path, admin, draft } = await blog('editor');
+        const { admin, draft } = await blog('editor');
 
         await signInToAdmin(page, baseURL, admin);
         await openBlogPosts(page);
@@ -26,7 +26,7 @@ test.describe('Magefan Blog Admin', () => {
         await seeUnpublishedDraft(page, draft);
 
         await followDraftLink(page, draft);
-        await seeBlog(page, path);
+        await seePageNotFound(page);
     });
 
     test('lets an editor publish a draft and take it offline again', async ({ page, baseURL }) => {
@@ -48,6 +48,6 @@ test.describe('Magefan Blog Admin', () => {
         await page.goto(editorUrl);
         await savePostStatus(page, false);
         await followDraftLink(page, publication);
-        await seeBlog(page, path);
+        await seePageNotFound(page);
     });
 });

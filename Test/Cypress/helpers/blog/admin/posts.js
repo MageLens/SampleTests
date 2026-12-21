@@ -1,6 +1,7 @@
 // Copyright (c)  MageLens
 
-const postTitles = '#mfBlogPostGrid tbody .col-title';
+const postListing = '[data-component^="mageos_blog_post_listing."]';
+const postRows = '.admin__data-grid-outer-wrap:has(' + postListing + ') tbody tr.data-row';
 
 function openBlogPosts () {
     // Magento adds the overlay when it initializes the navigation widget.
@@ -10,27 +11,29 @@ function openBlogPosts () {
 }
 
 function filterPostsByTitle (title) {
-    cy.get('#mfBlogPostGrid thead .col-title input').clear().type(title);
-    cy.get('#mfBlogPostGrid [data-action="grid-filter-apply"]').click();
+    // The listing renders its toolbar once the grid data provider has loaded.
+    cy.get('.admin__data-grid-loading-mask' + postListing, { timeout: 60000 }).should('not.be.visible');
+    // The sticky toolbar repeats this button while it is hidden.
+    cy.get('[data-action="grid-filter-expand"]:visible').click();
+    cy.get('.admin__data-grid-filters input[name="title"]').clear().type(title);
+    cy.get('[data-action="grid-filter-apply"]').click();
+    // A fresh shop can list only the draft before the filtered rows arrive.
+    cy.get('.admin__data-grid-filters-current:visible').should('contain.text', title);
+    cy.get('.admin__data-grid-loading-mask' + postListing).should('not.be.visible');
 }
 
 function seeDisabledDraft (draft) {
-    cy.get(postTitles).should(titles => {
-        expect(titles).to.have.length(1);
-        expect(titles.text().trim()).to.equal(draft.title);
-    });
-    cy.get(postTitles).closest('tr').find('.col-status').should(status => {
-        expect(status.text().trim()).to.equal('Disabled');
+    cy.get(postRows).should(rows => {
+        expect(rows).to.have.length(1);
+        expect(rows.text()).to.include(draft.title).and.include('Draft');
     });
 }
 
 function openDraft (draft) {
-    // The grid binds row clicks after replacing the filtered HTML.
-    cy.contains(postTitles, draft.title).should(cell => {
-        const win = cell[0].ownerDocument.defaultView;
-        const grid = win.jQuery('#mfBlogPostGrid').data('gridObject');
-        expect(grid?.rows?.includes(cell.closest('tr')[0]), 'post row is initialized').to.equal(true);
-    }).click();
+    cy.contains(postRows, draft.title).within(() => {
+        cy.get('.action-select').click();
+        cy.contains('.action-menu-item', 'Edit').click();
+    });
 }
 
 module.exports = { openBlogPosts, filterPostsByTitle, seeDisabledDraft, openDraft };

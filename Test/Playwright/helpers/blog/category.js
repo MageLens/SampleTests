@@ -1,13 +1,15 @@
 // Copyright (c)  MageLens
 
 const { expect } = require('@playwright/test');
+const { followDraftLink } = require('./article');
 
-/** Follow the seeded category link from the blog sidebar.
+/** Open the seeded category page.
  * @param {import("@playwright/test").Page} page Storefront page for this scenario.
- * @param {{title: string}} category Fixture category from this run.
+ * @param {{path: string}} category Fixture category with a store-relative route.
  */
 async function browseCategory (page, category) {
-    await page.locator('main .block-categories a').filter({ hasText: category.title }).click();
+    const response = await page.goto(category.path);
+    expect(response.ok()).toBe(true);
 }
 
 /** Verify the category page heading.
@@ -18,13 +20,7 @@ async function seeCategory (page, category) {
     await expect(page.locator('main h1')).toContainText(category.title);
 }
 
-/** Try the direct storefront route of an unpublished category as a guest.
- * @param {import("@playwright/test").Page} page Storefront page for this scenario.
- * @param {{path: string}} category Fixture category with a store-relative route.
- */
-async function followPrivateCategoryLink (page, category) {
-    const response = await page.goto(category.path);
-    expect(response.ok()).toBe(true);
-}
+/** Try the direct storefront route of an unpublished category as a guest. */
+const followPrivateCategoryLink = followDraftLink;
 
 module.exports = { browseCategory, seeCategory, followPrivateCategoryLink };
