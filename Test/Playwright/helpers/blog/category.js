@@ -1,6 +1,7 @@
 // Copyright (c)  MageLens
 
 const { expect } = require('@playwright/test');
+const { followDraftLink } = require('./article');
 
 /** Open the seeded category page.
  * @param {import("@playwright/test").Page} page Storefront page for this scenario.
@@ -19,4 +20,7 @@ async function seeCategory (page, category) {
     await expect(page.locator('main h1')).toContainText(category.title);
 }
 
-module.exports = { browseCategory, seeCategory };
+/** Try the direct storefront route of an unpublished category as a guest. */
+const followPrivateCategoryLink = followDraftLink;
+
+module.exports = { browseCategory, seeCategory, followPrivateCategoryLink };

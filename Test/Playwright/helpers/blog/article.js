@@ -11,13 +11,12 @@ async function seeArticle (page, article) {
     await expect(page.locator('main .mageos-blog-post__content')).toContainText(article.body);
 }
 
-/** Try the direct storefront route of unpublished content as a guest.
+/** Try the direct storefront route of a seeded draft as a guest.
  * @param {import("@playwright/test").Page} page Storefront page for this scenario.
- * @param {{path: string}} record Fixture draft or private category with a store-relative route.
+ * @param {{path: string}} draft Fixture draft with a store-relative route.
  */
-async function followPrivateLink (page, record) {
-    const response = await page.goto(record.path);
-    expect(response.status()).toBe(404);
+async function followDraftLink (page, draft) {
+    await page.goto(draft.path);
 }
 
-module.exports = { seeArticle, followPrivateLink };
+module.exports = { seeArticle, followDraftLink };

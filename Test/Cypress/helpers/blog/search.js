@@ -2,12 +2,11 @@
 
 const { articleTitle } = require('./listing');
 
-/** Open the blog search results; the blog offers no search form.
- * @param {string} path Store-relative blog home path.
+/** Open the search results of the blog home on screen; the blog offers no search form.
  * @param {string} query Search phrase from the prepared fixtures.
  */
-function searchBlog (path, query) {
-    return cy.visit(path + '/search?q=' + encodeURIComponent(query));
+function searchBlog (query) {
+    return cy.location('pathname').then(path => cy.visit(path + '/search?q=' + encodeURIComponent(query)));
 }
 
 /** Verify the results page is for the submitted query.

@@ -1,8 +1,8 @@
 // Copyright (c)  MageLens
 
-function seePublishedArticleInFeed (path, published, draft) {
+function seePublishedArticleInFeed (published, draft) {
     return cy.window().then(async win => {
-        const response = await win.fetch(path + '/rss');
+        const response = await win.fetch(win.location.pathname + '/rss');
         expect(response.status, 'RSS response status').to.equal(200);
         const feed = new win.DOMParser().parseFromString(await response.text(), 'application/xml');
         expect(feed.documentElement.tagName, 'RSS document element').to.equal('rss');

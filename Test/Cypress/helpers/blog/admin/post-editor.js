@@ -29,7 +29,6 @@ function savePostStatus (published) {
         // Reopen the editor so the status must reflect the persisted value.
         cy.visit(editorPath);
         cy.get(postStatus + ' option:checked', { timeout: editorLoadTimeout }).should('have.text', statusLabel(published));
-        return cy.wrap(editorPath);
     });
 }
 

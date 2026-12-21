@@ -4,8 +4,8 @@ const { withBlog } = require('./helpers/blog/fixtures');
 const { signInToAdmin } = require('./helpers/admin/sign-in');
 const { openBlogPosts, filterPostsByTitle, seeDisabledDraft, openDraft } = require('./helpers/blog/admin/posts');
 const { seeUnpublishedDraft, savePostStatus } = require('./helpers/blog/admin/post-editor');
-const { followPrivateLink, seeArticle } = require('./helpers/blog/article');
-const { openBlog } = require('./helpers/blog/home');
+const { followDraftLink, seeArticle } = require('./helpers/blog/article');
+const { openBlog, seePageNotFound } = require('./helpers/blog/home');
 const { readArticle } = require('./helpers/blog/listing');
 
 describe('Mage-OS Blog Admin', () => {
@@ -19,7 +19,8 @@ describe('Mage-OS Blog Admin', () => {
         openDraft(draft);
         seeUnpublishedDraft(draft);
 
-        followPrivateLink(draft);
+        followDraftLink(draft);
+        seePageNotFound();
     }));
 
     it('lets an editor publish a draft and take it offline again', withBlog('publication', ({ path, admin, publication }) => {
@@ -38,14 +39,17 @@ describe('Mage-OS Blog Admin', () => {
         seeDisabledDraft(publication);
         openDraft(publication);
         seeUnpublishedDraft(publication);
-        savePostStatus(true).then(editorPath => {
+        savePostStatus(true);
+
+        cy.location('pathname').then(editorPath => {
             openBlog(path);
             readArticle(publication);
             seeArticle(publication);
 
             cy.visit(editorPath);
             savePostStatus(false);
-            followPrivateLink(publication);
+            followDraftLink(publication);
+            seePageNotFound();
         });
     }));
 });

@@ -1,10 +1,10 @@
 // Copyright (c)  MageLens
 
 const { withBlog } = require('./helpers/blog/fixtures');
-const { openBlog } = require('./helpers/blog/home');
+const { openBlog, seePageNotFound } = require('./helpers/blog/home');
 const { seeArticleInList, readArticle, seeArticleExcluded } = require('./helpers/blog/listing');
-const { seeArticle, followPrivateLink } = require('./helpers/blog/article');
-const { browseCategory, seeCategory } = require('./helpers/blog/category');
+const { seeArticle, followDraftLink } = require('./helpers/blog/article');
+const { browseCategory, seeCategory, followPrivateCategoryLink } = require('./helpers/blog/category');
 const { searchBlog, seeSearchResults, seeArticleInSearchResults, seeNoSearchResults } = require('./helpers/blog/search');
 const { browseTag, seeTag } = require('./helpers/blog/tag');
 const { browseAuthor, seeAuthor } = require('./helpers/blog/author');
@@ -33,21 +33,24 @@ describe('Mage-OS Blog', () => {
         seeArticleInList(published);
         seeArticleExcluded(unrelated);
         seeArticleExcluded(draft);
-        followPrivateLink(draft);
-        followPrivateLink(privateCategory);
+        followDraftLink(draft);
+        seePageNotFound();
+        followPrivateCategoryLink(privateCategory);
+        seePageNotFound();
     }));
 
     it('lets a reader find an article by its body text', withBlog('search', ({ path, published, unrelated, search }) => {
         openBlog(path);
         seeArticleInList(unrelated);
-        searchBlog(path, search.published);
+        searchBlog(search.published);
         seeSearchResults(search.published);
         seeArticleInSearchResults(published);
         seeArticleExcluded(unrelated);
     }));
 
     it('shows no results for a search that only matches a draft', withBlog('emptySearch', ({ path, draft, search }) => {
-        searchBlog(path, search.draft);
+        openBlog(path);
+        searchBlog(search.draft);
         seeSearchResults(search.draft);
         seeNoSearchResults();
         seeArticleExcluded(draft);
@@ -78,6 +81,6 @@ describe('Mage-OS Blog', () => {
 
     it('offers an RSS feed with links to published articles', withBlog('feed', ({ path, published, draft }) => {
         openBlog(path);
-        seePublishedArticleInFeed(path, published, draft);
+        seePublishedArticleInFeed(published, draft);
     }));
 });

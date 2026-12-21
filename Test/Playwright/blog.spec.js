@@ -2,10 +2,10 @@
 
 const { test } = require('@playwright/test');
 const { prepare: blog } = require('./fixtures.cjs');
-const { openBlog } = require('./helpers/blog/home');
+const { openBlog, seePageNotFound } = require('./helpers/blog/home');
 const { seeArticleInList, readArticle, seeArticleExcluded } = require('./helpers/blog/listing');
-const { seeArticle, followPrivateLink } = require('./helpers/blog/article');
-const { browseCategory, seeCategory } = require('./helpers/blog/category');
+const { seeArticle, followDraftLink } = require('./helpers/blog/article');
+const { browseCategory, seeCategory, followPrivateCategoryLink } = require('./helpers/blog/category');
 const { searchBlog, seeSearchResults, seeArticleInSearchResults, seeNoSearchResults } = require('./helpers/blog/search');
 const { browseTag, seeTag } = require('./helpers/blog/tag');
 const { browseAuthor, seeAuthor } = require('./helpers/blog/author');
@@ -38,8 +38,10 @@ test.describe('Mage-OS Blog', () => {
         await seeArticleInList(page, published);
         await seeArticleExcluded(page, unrelated);
         await seeArticleExcluded(page, draft);
-        await followPrivateLink(page, draft);
-        await followPrivateLink(page, privateCategory);
+        await followDraftLink(page, draft);
+        await seePageNotFound(page);
+        await followPrivateCategoryLink(page, privateCategory);
+        await seePageNotFound(page);
     });
 
     test('lets a reader find an article by its body text', async ({ page }) => {
@@ -47,7 +49,7 @@ test.describe('Mage-OS Blog', () => {
 
         await openBlog(page, path);
         await seeArticleInList(page, unrelated);
-        await searchBlog(page, path, search.published);
+        await searchBlog(page, search.published);
         await seeSearchResults(page, search.published);
         await seeArticleInSearchResults(page, published);
         await seeArticleExcluded(page, unrelated);
@@ -56,7 +58,8 @@ test.describe('Mage-OS Blog', () => {
     test('shows no results for a search that only matches a draft', async ({ page }) => {
         const { path, draft, search } = await blog('emptySearch');
 
-        await searchBlog(page, path, search.draft);
+        await openBlog(page, path);
+        await searchBlog(page, search.draft);
         await seeSearchResults(page, search.draft);
         await seeNoSearchResults(page);
         await seeArticleExcluded(page, draft);
@@ -91,6 +94,6 @@ test.describe('Mage-OS Blog', () => {
         const { path, published, draft } = await blog('feed');
 
         await openBlog(page, path);
-        await seePublishedArticleInFeed(page, path, published, draft);
+        await seePublishedArticleInFeed(page, published, draft);
     });
 });

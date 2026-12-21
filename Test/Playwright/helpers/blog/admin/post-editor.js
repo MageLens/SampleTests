@@ -30,7 +30,6 @@ async function savePostStatus (page, published) {
     // Reopen the editor so the status must reflect the persisted value.
     await page.goto(editorUrl);
     await expect(status.locator('option:checked')).toHaveText(statusLabel(published), { timeout: editorLoadTimeout });
-    return editorUrl;
 }
 
 module.exports = { seeUnpublishedDraft, savePostStatus };

@@ -3,13 +3,12 @@
 const { expect } = require('@playwright/test');
 const { articleTitle } = require('./listing');
 
-/** Open the blog search results; the blog offers no search form.
+/** Open the search results of the blog home on screen; the blog offers no search form.
  * @param {import("@playwright/test").Page} page Storefront page for this scenario.
- * @param {string} path Store-relative blog home path.
  * @param {string} query Search phrase from the prepared fixtures.
  */
-async function searchBlog (page, path, query) {
-    const response = await page.goto(path + '/search?q=' + encodeURIComponent(query));
+async function searchBlog (page, query) {
+    const response = await page.goto(new URL(page.url()).pathname + '/search?q=' + encodeURIComponent(query));
     expect(response.ok()).toBe(true);
 }
 

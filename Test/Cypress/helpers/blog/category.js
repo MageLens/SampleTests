@@ -1,5 +1,7 @@
 // Copyright (c)  MageLens
 
+const { followDraftLink } = require('./article');
+
 /** Open the seeded category page.
  * @param {{path: string}} category Fixture category with a store-relative route.
  */
@@ -14,4 +16,7 @@ function seeCategory (category) {
     return cy.get('main h1').should('contain.text', category.title);
 }
 
-module.exports = { browseCategory, seeCategory };
+/** Try the direct storefront route of an unpublished category as a guest. */
+const followPrivateCategoryLink = followDraftLink;
+
+module.exports = { browseCategory, seeCategory, followPrivateCategoryLink };

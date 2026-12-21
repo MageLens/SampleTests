@@ -11,4 +11,12 @@ async function openBlog (page, path) {
     expect(response.ok()).toBe(true);
 }
 
-module.exports = { openBlog };
+/** Verify the reader sees the store's page-not-found page instead of unavailable content.
+ * @param {import("@playwright/test").Page} page Storefront page for this scenario.
+ */
+async function seePageNotFound (page) {
+    await expect(page).toHaveTitle('404 Not Found');
+    await expect(page.locator('main h1')).toContainText('Whoops, our bad...');
+}
+
+module.exports = { openBlog, seePageNotFound };
