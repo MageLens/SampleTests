@@ -8,6 +8,7 @@ const { readFileSync } = require('node:fs');
 const http = require('node:http');
 const https = require('node:https');
 
+const { bylineSettings } = require('./fixtures/byline');
 const { prepareJourney } = require('./fixtures/journeys');
 const { storefrontPath } = require('./fixtures/records');
 const { storeSettings, configureSettings } = require('./fixtures/store');
@@ -146,6 +147,14 @@ function connect (base) {
     return { base, options, transport: base.protocol === 'https:' ? https : http };
 }
 
+function byline (prefix) {
+    return bylineSettings({ root: env.MAGENTO_ROOT, prefix, readValue, query, php });
+}
+
+function restoreShowAuthor () {
+    return byline(verifyShop().prefix).restore();
+}
+
 function applyStore (settings) {
     const changed = configureSettings(settings, php);
     if (changed) php('bin/magento', ['cache:clean', 'config', 'full_page']);
@@ -155,12 +164,15 @@ function applyStore (settings) {
 // Callers that need a stable store configuration can enable the blog
 // before the suite. Records and editor accounts still belong to each journey.
 function configureStore () {
-    verifyShop();
-    return applyStore(storeSettings());
+    const restored = restoreShowAuthor();
+    return applyStore(storeSettings()) || restored;
 }
 
 async function prepare (journey) {
     const { base, prefix } = verifyShop();
+    if (journey === 'hideAuthor') return byline(prefix).hide();
+    if (journey === 'author' || journey === 'byline') byline(prefix).restore();
+    if (journey === 'byline') byline(prefix).inheritedView();
     const connection = connect(base);
     let token;
 
@@ -196,4 +208,4 @@ async function prepare (journey) {
     }
 }
 
-module.exports = { prepare, configureStore };
+module.exports = { prepare, configureStore, restoreShowAuthor };

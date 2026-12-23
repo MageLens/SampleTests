@@ -2,7 +2,7 @@
 
 const { unrelatedPost } = require('./posts');
 
-async function authorArticles (records) {
+async function articleWithAuthor (records) {
     const name = 'Trail Writer (MageLens demo)';
     const authorId = await records.findOrCreate('author', {
         slug: 'magelens-demo-trail-writer', name, is_active: true
@@ -15,7 +15,11 @@ async function authorArticles (records) {
         category_ids: [], status: 2, author_id: authorId, content: '<p>' + body + '</p>'
     });
     const published = records.view('post', id, { id, title, body });
-    return { author, published, unrelated: await unrelatedPost(records) };
+    return { author, published };
 }
 
-module.exports = { authorArticles };
+async function authorArticles (records) {
+    return { ...await articleWithAuthor(records), unrelated: await unrelatedPost(records) };
+}
+
+module.exports = { articleWithAuthor, authorArticles };

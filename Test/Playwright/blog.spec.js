@@ -8,7 +8,7 @@ const { seeArticle, findSignIn, followDraftLink } = require('./helpers/blog/arti
 const { browseCategory, seeCategory, followPrivateCategoryLink } = require('./helpers/blog/category');
 const { searchBlog, seeSearchResults, seeArticleInSearchResults, seeNoSearchResults } = require('./helpers/blog/search');
 const { browseTag, seeTag } = require('./helpers/blog/tag');
-const { browseAuthor, seeAuthor } = require('./helpers/blog/author');
+const { browseAuthor, seeAuthor, seeByline, seeNoByline } = require('./helpers/blog/author');
 const { seePublishedArticleInFeed } = require('./helpers/blog/feed');
 
 test.describe('Mage-OS Blog', () => {
@@ -96,5 +96,17 @@ test.describe('Mage-OS Blog', () => {
 
         await openBlog(page, path);
         await seePublishedArticleInFeed(page, published, draft);
+    });
+
+    test('hides the byline when Show Author is disabled for the store view', async ({ page }) => {
+        const { author, published } = await blog('byline');
+        await page.goto(published.path);
+        await seeArticle(page, published);
+        await seeByline(page, author);
+
+        await blog('hideAuthor');
+        await page.reload();
+        await seeArticle(page, published);
+        await seeNoByline(page, author);
     });
 });
