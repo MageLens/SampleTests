@@ -54,7 +54,9 @@ Native Cypress and Playwright runs need no extra command. Each journey still pre
 
 ### Test the Show Author setting
 
-The last storefront test opens a published post, checks its author link, disables **Show Author** for the default store view and reloads the same post. It checks that the heading and body remain and the author name and link disappear. To run it alone from `Test/Playwright`, use `npx playwright test --grep 'hides the byline'`. In `Test/Cypress`, focus the same test in `blog.cy.js`.
+The `store/appStateMutation` spec opens a published post, checks its author link, disables **Show Author** for the default store view and reloads the same post. It checks that the heading and body remain and the author name and link disappear. Run this spec after the Blog author archive journey when collecting results for the full suite. That journey needs the byline enabled and restores inheritance during setup.
+
+To run the mutation on its own, use `npx playwright test store/appStateMutation.spec.js` from `Test/Playwright` or `npx cypress run --browser "$CHROME_FOR_TESTING" --spec store/appStateMutation.cy.js` from `Test/Cypress`.
 
 Use a disposable shop whose base URL opens its active default store view. That view must inherit the enabled Blog XML default with no database override at the default, website or store view scope. The test leaves the new store view override in place so callers can inspect the changed shop after the suite finishes.
 

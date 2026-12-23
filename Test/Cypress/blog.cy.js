@@ -7,7 +7,7 @@ const { seeArticle, findSignIn, followDraftLink } = require('./helpers/blog/arti
 const { browseCategory, seeCategory, followPrivateCategoryLink } = require('./helpers/blog/category');
 const { searchBlog, seeSearchResults, seeArticleInSearchResults, seeNoSearchResults } = require('./helpers/blog/search');
 const { browseTag, seeTag } = require('./helpers/blog/tag');
-const { browseAuthor, seeAuthor, seeByline, seeNoByline } = require('./helpers/blog/author');
+const { browseAuthor, seeAuthor } = require('./helpers/blog/author');
 const { seePublishedArticleInFeed } = require('./helpers/blog/feed');
 
 describe('Mage-OS Blog', () => {
@@ -83,16 +83,5 @@ describe('Mage-OS Blog', () => {
     it('offers an RSS feed with links to published articles', withBlog('feed', ({ path, published, draft }) => {
         openBlog(path);
         seePublishedArticleInFeed(published, draft);
-    }));
-
-    it('hides the byline when Show Author is disabled for the store view', withBlog('byline', ({ author, published }) => {
-        cy.visit(published.path);
-        seeArticle(published);
-        seeByline(author);
-
-        cy.task('prepareBlog', 'hideAuthor', { log: false, timeout: 180000 });
-        cy.reload();
-        seeArticle(published);
-        seeNoByline(author);
     }));
 });
