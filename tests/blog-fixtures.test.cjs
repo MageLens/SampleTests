@@ -2,6 +2,9 @@
 
 const assert = require('node:assert/strict');
 const { describe, test } = require('node:test');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
 
 const base = new URL('https://shop.test/');
 const enabled = { 'mageos_blog/general/enabled': '1' };
@@ -171,6 +174,68 @@ for (const runner of ['Cypress', 'Playwright']) {
         assert.deepEqual(cleans, [['config', 'full_page']]);
     });
 
+    test(runner + ' checks the disposable shop before changing Show Author or restoring it', async t => {
+        const { entry, writes } = mockStore(t, { host: 'different' });
+        const { prepare, restoreShowAuthor } = require(entry);
+        await assert.rejects(prepare('byline'), /database host does not match/);
+        await assert.rejects(prepare('hideAuthor'), /database host does not match/);
+        assert.throws(restoreShowAuthor, /database host does not match/);
+        assert.deepEqual(writes, []);
+    });
+
+    test(runner + ' disables Show Author only for the existing default view and restores its own row on request', t => {
+        const { bylineSettings } = require('../Test/' + runner + '/fixtures/byline');
+        const root = fs.mkdtempSync(path.join(os.tmpdir(), 'blog-byline-'));
+        t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+        fs.mkdirSync(path.join(root, 'var'));
+        const commands = [];
+        let row = 19;
+        const fixture = () => bylineSettings({
+            root, prefix: 'shop_',
+            readValue (sql) {
+                if (sql.includes('shop_store_website')) {
+                    assert.match(sql, /default_group_id.*default_store_id.*is_default = 1.*is_active = 1/);
+                    return [{ id: 7, code: 'english', website: 4 }];
+                }
+                assert.match(sql, /shop_core_config_data.*mageos_blog\/general\/show_author/);
+                if (sql.includes('COUNT(*)')) {
+                    assert.match(sql, /'default'.*'websites'.*scope_id = 4.*'stores'.*scope_id = 7/);
+                    return row ? 1 : 0;
+                }
+                assert.match(sql, /scope = 'stores' AND scope_id = 7.*value = '0'/);
+                return row;
+            },
+            php (script, args) {
+                assert.equal(script, 'bin/magento');
+                commands.push(args);
+                if (args[0] === 'config:set') row = 23;
+            },
+            query (sql) {
+                assert.match(sql, /^DELETE FROM shop_core_config_data WHERE config_id = 23 AND scope = 'stores' AND scope_id = 7 AND path = 'mageos_blog\/general\/show_author' AND value = '0'$/);
+                if (row === 23) row = null;
+            }
+        });
+
+        assert.throws(fixture().hide, /must inherit/);
+        assert.deepEqual(commands, []);
+        row = null;
+        fixture().hide();
+        assert.equal(row, 23);
+        const clean = ['cache:clean', 'config', 'full_page'];
+        assert.deepEqual(commands, [
+            ['config:set', '--scope=stores', '--scope-code=english', 'mageos_blog/general/show_author', '0'], clean
+        ]);
+        assert.throws(fixture().inheritedView, /must inherit/);
+        row = 29;
+        assert.throws(fixture().restore, /must inherit/);
+        assert.equal(row, 29);
+        row = 23;
+        assert.equal(fixture().restore(), true);
+        assert.equal(row, null);
+        assert.equal(fixture().restore(), false);
+        assert.deepEqual(commands.slice(2), [clean]);
+    });
+
     for (const journey of ['article', 'search', 'category']) {
         test(runner + ' enables and verifies the blog switch for ' + journey, async () => {
             const path = 'mageos_blog/general/enabled';
@@ -272,6 +337,7 @@ for (const runner of ['Cypress', 'Playwright']) {
             'magelens-demo-day-hike', 'magelens-demo-hiking-essentials', 'magelens-demo-store-a-bicycle',
             'magelens-demo-unreleased-trail-guide', 'magelens-demo-first-aid-kit'
         ],
+        byline: ['magelens-demo-trail-writer', 'magelens-demo-read-a-trail-map'],
         author: [
             'magelens-demo-trail-writer', 'magelens-demo-read-a-trail-map', 'magelens-demo-store-a-bicycle'
         ],
