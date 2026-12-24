@@ -6,10 +6,18 @@ const path = require('node:path');
 
 const setting = 'mageos_blog/general/show_author';
 
+function receiptPath (root) {
+    return path.join(root, 'var', 'sample-tests-show-author.json');
+}
+
+function hasBylineReceipt (root) {
+    return !!fs.statSync(receiptPath(root), { throwIfNoEntry: false });
+}
+
 // The two page visits can run in different processes from fixture setup and cleanup.
 // Keep only the identity of the row we created, never a copy of the shop configuration.
 function bylineSettings ({ root, prefix, readValue, query, php }) {
-    const receipt = path.join(root, 'var', 'sample-tests-show-author.json');
+    const receipt = receiptPath(root);
     const config = prefix + 'core_config_data';
     const clean = () => php('bin/magento', ['cache:clean', 'config', 'full_page']);
 
@@ -39,21 +47,34 @@ function bylineSettings ({ root, prefix, readValue, query, php }) {
 
     function hide () {
         const view = inheritedView();
+        // config:set may commit even if the command or the following lookup fails.
+        // On this disposable shop the view inherits, so only a new row can be ours.
+        const before = readValue('(SELECT COALESCE(MAX(config_id), 0) FROM ' + config + ')');
+        assert.ok(Number.isSafeInteger(before) && before >= 0, 'Invalid configuration row ID.');
+        const options = { flag: 'wx', mode: 0o600 };
+        fs.writeFileSync(receipt, JSON.stringify({ store: view.id, before }), options);
         php('bin/magento', ['config:set', '--scope=stores', '--scope-code=' + view.code, setting, '0']);
         const id = readValue('(SELECT COALESCE(MAX(config_id), 0) FROM ' + config + ' WHERE ' + disabledRow(view.id) + ')');
-        assert.ok(Number.isSafeInteger(id) && id > 0, 'Show Author was not disabled for the default store view.');
-        fs.writeFileSync(receipt, JSON.stringify({ store: view.id, id }), { flag: 'wx', mode: 0o600 });
+        assert.ok(Number.isSafeInteger(id) && id > before, 'Show Author was not disabled for the default store view.');
+        // Replace the pending receipt atomically so an interruption always leaves recovery data.
+        const next = receipt + '.next';
+        fs.writeFileSync(next, JSON.stringify({ store: view.id, id }), options);
+        fs.renameSync(next, receipt);
         clean();
         return true;
     }
 
     function restore () {
-        if (!fs.existsSync(receipt)) return false;
-        const { store, id } = JSON.parse(fs.readFileSync(receipt, 'utf8'));
-        assert.ok(store === defaultView().id && Number.isSafeInteger(id) && id > 0, 'Invalid Show Author fixture receipt.');
-        query('DELETE FROM ' + config + ' WHERE config_id = ' + id + ' AND ' + disabledRow(store));
+        if (!hasBylineReceipt(root)) return false;
+        const { store, id, before } = JSON.parse(fs.readFileSync(receipt, 'utf8'));
+        const pending = id === undefined;
+        const valid = pending ? Number.isSafeInteger(before) && before >= 0 : Number.isSafeInteger(id) && id > 0;
+        assert.ok(store === defaultView().id && valid, 'Invalid Show Author fixture receipt.');
+        const match = pending ? '> ' + before : '= ' + id;
+        query('DELETE FROM ' + config + ' WHERE config_id ' + match + ' AND ' + disabledRow(store));
         inheritedView();
         clean();
+        fs.rmSync(receipt + '.next', { force: true });
         fs.unlinkSync(receipt);
         return true;
     }
@@ -61,4 +82,4 @@ function bylineSettings ({ root, prefix, readValue, query, php }) {
     return { inheritedView, hide, restore };
 }
 
-module.exports = { bylineSettings };
+module.exports = { bylineSettings, hasBylineReceipt };

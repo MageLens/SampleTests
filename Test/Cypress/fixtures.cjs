@@ -8,7 +8,7 @@ const { readFileSync } = require('node:fs');
 const http = require('node:http');
 const https = require('node:https');
 
-const { bylineSettings } = require('./fixtures/byline');
+const { bylineSettings, hasBylineReceipt } = require('./fixtures/byline');
 const { prepareJourney } = require('./fixtures/journeys');
 const { storefrontPath } = require('./fixtures/records');
 const { storeSettings, configureSettings } = require('./fixtures/store');
@@ -152,6 +152,7 @@ function byline (prefix) {
 }
 
 function restoreShowAuthor () {
+    if (!hasBylineReceipt(env.MAGENTO_ROOT)) return false;
     return byline(verifyShop().prefix).restore();
 }
 
@@ -164,7 +165,7 @@ function applyStore (settings) {
 // Callers that need a stable store configuration can enable the blog
 // before the suite. Records and editor accounts still belong to each journey.
 function configureStore () {
-    const restored = restoreShowAuthor();
+    const restored = byline(verifyShop().prefix).restore();
     return applyStore(storeSettings()) || restored;
 }
 
