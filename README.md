@@ -66,7 +66,7 @@ Discard the shop or run the following command from the runner directory after co
 node -e "require('./fixtures.cjs').restoreShowAuthor()"
 ```
 
-The fixture records the store and row IDs in `var/sample-tests-show-author.json` under the Magento root. Cleanup removes only the matching disabled override and cleans the configuration and full-page caches. Calling `configureStore()` or preparing either author journey also recovers the previous run. If the row has changed or the receipt is missing, inspect **Show Author** in Admin before restoring inheritance on the disposable shop.
+Use the disposable shop exclusively during this test. The fixture writes `var/sample-tests-show-author.json` under the Magento root before disabling the byline so cleanup can recover even if setup fails. Cleanup checks the shop only when a receipt exists, removes the matching disabled override, verifies inheritance and cleans the configuration and full-page caches. Calling `configureStore()` or preparing either author journey also recovers the previous run. If the row has changed or the receipt is missing, inspect **Show Author** in Admin before restoring inheritance on the disposable shop.
 
 ### Reruns and recovery
 

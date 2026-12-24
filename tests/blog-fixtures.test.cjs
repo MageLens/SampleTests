@@ -174,8 +174,27 @@ for (const runner of ['Cypress', 'Playwright']) {
         assert.deepEqual(cleans, [['config', 'full_page']]);
     });
 
+    function bylineRoot (t) {
+        const root = fs.mkdtempSync(path.join(os.tmpdir(), 'blog-byline-'));
+        t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+        fs.mkdirSync(path.join(root, 'var'));
+        return root;
+    }
+
+    test(runner + ' skips cleanup after an unrelated URL change only when no override is pending', t => {
+        const { entry, writes } = mockStore(t, { host: 'db', url: 'https://changed.test/' });
+        process.env.MAGENTO_ROOT = bylineRoot(t);
+        const { restoreShowAuthor } = require(entry);
+        assert.equal(restoreShowAuthor(), false);
+        fs.writeFileSync(path.join(process.env.MAGENTO_ROOT, 'var/sample-tests-show-author.json'), '{"store":7,"id":23}');
+        assert.throws(restoreShowAuthor, /storefront URL does not match/);
+        assert.deepEqual(writes, []);
+    });
+
     test(runner + ' checks the disposable shop before changing Show Author or restoring it', async t => {
         const { entry, writes } = mockStore(t, { host: 'different' });
+        process.env.MAGENTO_ROOT = bylineRoot(t);
+        fs.writeFileSync(path.join(process.env.MAGENTO_ROOT, 'var/sample-tests-show-author.json'), '{"store":7,"id":23}');
         const { prepare, restoreShowAuthor } = require(entry);
         await assert.rejects(prepare('byline'), /database host does not match/);
         await assert.rejects(prepare('hideAuthor'), /database host does not match/);
@@ -185,9 +204,7 @@ for (const runner of ['Cypress', 'Playwright']) {
 
     test(runner + ' disables Show Author only for the existing default view and restores its own row on request', t => {
         const { bylineSettings } = require('../Test/' + runner + '/fixtures/byline');
-        const root = fs.mkdtempSync(path.join(os.tmpdir(), 'blog-byline-'));
-        t.after(() => fs.rmSync(root, { recursive: true, force: true }));
-        fs.mkdirSync(path.join(root, 'var'));
+        const root = bylineRoot(t);
         const commands = [];
         let row = 19;
         const fixture = () => bylineSettings({
@@ -197,6 +214,7 @@ for (const runner of ['Cypress', 'Playwright']) {
                     assert.match(sql, /default_group_id.*default_store_id.*is_default = 1.*is_active = 1/);
                     return [{ id: 7, code: 'english', website: 4 }];
                 }
+                if (sql.endsWith('FROM shop_core_config_data)')) return 19;
                 assert.match(sql, /shop_core_config_data.*mageos_blog\/general\/show_author/);
                 if (sql.includes('COUNT(*)')) {
                     assert.match(sql, /'default'.*'websites'.*scope_id = 4.*'stores'.*scope_id = 7/);
@@ -235,6 +253,54 @@ for (const runner of ['Cypress', 'Playwright']) {
         assert.equal(fixture().restore(), false);
         assert.deepEqual(commands.slice(2), [clean]);
     });
+
+    for (const failure of ['config:set', 'row lookup']) {
+        test(runner + ' recovers a disabled byline after a failed ' + failure, t => {
+            const { bylineSettings } = require('../Test/' + runner + '/fixtures/byline');
+            const root = bylineRoot(t);
+            const receipt = path.join(root, 'var/sample-tests-show-author.json');
+            let row = null;
+            let fail = true;
+            let allowDelete = false;
+            let cleans = 0;
+            const fixture = () => bylineSettings({
+                root, prefix: 'shop_',
+                readValue (sql) {
+                    if (sql.includes('shop_store_website')) return [{ id: 7, code: 'english', website: 4 }];
+                    if (sql.includes('COUNT(*)')) return row ? 1 : 0;
+                    if (sql.endsWith('FROM shop_core_config_data)')) return 19;
+                    if (fail) throw new Error('row lookup failed');
+                    return row;
+                },
+                php (script, [command]) {
+                    if (command === 'cache:clean') return ++cleans;
+                    assert.equal(command, 'config:set');
+                    assert.deepEqual(JSON.parse(fs.readFileSync(receipt, 'utf8')), { store: 7, before: 19 });
+                    row = 23;
+                    if (fail && failure === command) throw new Error('config:set failed');
+                },
+                query (sql) {
+                    const expected = fail ? '> 19' : '= 23';
+                    assert.equal(sql, 'DELETE FROM shop_core_config_data WHERE config_id ' + expected +
+                        " AND scope = 'stores' AND scope_id = 7 AND path = 'mageos_blog/general/show_author' AND value = '0'");
+                    if (allowDelete) row = null;
+                }
+            });
+            assert.throws(fixture().hide, new RegExp(failure + ' failed'));
+            assert.equal(row, 23);
+            assert.throws(fixture().restore, /must inherit/);
+            assert.ok(fs.existsSync(receipt));
+            allowDelete = true;
+            assert.equal(fixture().restore(), true);
+            assert.equal(row, null);
+            assert.equal(cleans, 1);
+            assert.equal(fs.existsSync(receipt), false);
+            fail = false;
+            assert.equal(fixture().hide(), true);
+            assert.equal(fixture().restore(), true);
+            assert.equal(row, null);
+        });
+    }
 
     for (const journey of ['article', 'search', 'category']) {
         test(runner + ' enables and verifies the blog switch for ' + journey, async () => {
