@@ -1,6 +1,7 @@
 // Copyright (c)  MageLens
 
 const { productAction, seeProducts } = require('./catalog');
+const sidebar = '[data-role="compare-products-sidebar"], [x-data="initCompareOnCompareSidebar"]';
 const items = ':is(#compare-items, ul[aria-labelledby="compare-sidebar"]) > li';
 
 function addToComparison (product) {
@@ -26,7 +27,7 @@ function confirmRemoval (control, accept) {
 }
 
 function removeButton (product) {
-    return cy.contains(items + ' a', product.name).closest('li')
+    return cy.get(items).contains('a', product.name).closest('li')
         .find('[title="Remove This Item"], button[aria-label^="Remove product"]');
 }
 
@@ -43,6 +44,7 @@ function clearComparison () {
 }
 
 function seeEmptyComparison () {
+    cy.get(sidebar).should('exist');
     cy.get(items).should('not.exist');
     cy.get('#compare-clear-all, button[aria-label="Remove all Products"]').should('not.exist');
 }

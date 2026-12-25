@@ -6,9 +6,13 @@ const items = ':is(ol#wishlist-sidebar, ul[aria-labelledby="wishlist-sidebar"]) 
 
 async function signIn (page, shopper) {
     await page.goto(shopper.path);
-    await page.locator('#email').fill(shopper.email);
-    await page.locator('#pass').fill(shopper.password);
-    await page.locator('button[name="send"]').click();
+    await page.locator('main input[name="login[username]"]').fill(shopper.email);
+    try {
+        await page.locator('main input[name="login[password]"]').fill(shopper.password);
+    } catch {
+        throw new Error('Could not fill the shopper password field.');
+    }
+    await page.locator('form:has(input[name="login[username]"]) button[name="send"]').click();
     await expect(page.locator('main h1')).toContainText('My Account');
 }
 

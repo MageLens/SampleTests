@@ -5,9 +5,9 @@ const items = ':is(ol#wishlist-sidebar, ul[aria-labelledby="wishlist-sidebar"]) 
 
 function signIn (shopper) {
     cy.visit(shopper.path);
-    cy.get('#email').type(shopper.email);
-    cy.get('#pass').type(shopper.password, { log: false });
-    cy.get('button[name="send"]').click();
+    cy.get('main input[name="login[username]"]').type(shopper.email);
+    cy.get('main input[name="login[password]"]').type(shopper.password, { log: false });
+    cy.get('form:has(input[name="login[username]"]) button[name="send"]').click();
     cy.contains('main h1', 'My Account').should('be.visible');
 }
 
@@ -21,7 +21,7 @@ function seeWishList (...products) {
 }
 
 function removeFromWishList (product) {
-    cy.contains(items + ' a', product.name).closest('li')
+    cy.get(items).contains('a', product.name).closest('li')
         .find('[title="Remove This Item"], button[aria-label^="Remove product"]').click();
 }
 

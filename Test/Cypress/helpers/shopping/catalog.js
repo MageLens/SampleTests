@@ -1,24 +1,24 @@
 // Copyright (c)  MageLens
 
-function openCategory (category) {
-    cy.visit(category.path);
+function openCategoryInListView (category) {
+    cy.visit(category.path + '?product_list_mode=list');
     cy.get('main h1').should('contain.text', category.name);
 }
 
-function reloadCategory () {
+function reloadCategory (category) {
     cy.reload();
-    cy.get('main h1').should('contain.text', 'Trail gear');
+    cy.get('main h1').should('contain.text', category.name);
 }
 
 function productAction (product, action, title) {
-    const card = '[data-container]:has(form[data-product-sku="' + product.sku + '"])';
+    const card = '#product-item-info_' + product.id;
     const button = '[data-product-id="' + product.id + '"][data-addto="' + action + '"]';
-    cy.get(card + ' [title="' + title + '"], ' + button).first().scrollIntoView().should('be.visible').click();
+    cy.get(card + ' [title="' + title + '"], ' + button).scrollIntoView().should('be.visible').click();
 }
 
 function seeProducts (items, products) {
     cy.get(items).should('have.length', products.length);
-    for (const product of products) cy.contains(items + ' a', product.name).should('be.visible');
+    for (const product of products) cy.get(items).contains('a', product.name).should('be.visible');
 }
 
-module.exports = { openCategory, reloadCategory, productAction, seeProducts };
+module.exports = { openCategoryInListView, reloadCategory, productAction, seeProducts };

@@ -2,6 +2,7 @@
 
 const { expect } = require('@playwright/test');
 const { productAction, seeProducts } = require('./catalog');
+const sidebar = '[data-role="compare-products-sidebar"], [x-data="initCompareOnCompareSidebar"]';
 const items = ':is(#compare-items, ul[aria-labelledby="compare-sidebar"]) > li';
 
 async function addToComparison (page, product) {
@@ -42,6 +43,7 @@ async function clearComparison (page) {
 }
 
 async function seeEmptyComparison (page) {
+    await expect(page.locator(sidebar)).toHaveCount(1);
     await expect(page.locator(items)).toHaveCount(0);
     await expect(page.locator('#compare-clear-all, button[aria-label="Remove all Products"]')).toHaveCount(0);
 }

@@ -139,4 +139,4 @@ async function prepareShopping (journey, client, { php, readValue, prefix }) {
     return shopping;
 }
 
-module.exports = { prepareShopping, fixtureKey, prepareProduct };
+module.exports = { prepareShopping, fixtureKey, prepareProduct, prepareShopper };

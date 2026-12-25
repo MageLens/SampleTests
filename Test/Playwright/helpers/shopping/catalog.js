@@ -2,20 +2,20 @@
 
 const { expect } = require('@playwright/test');
 
-async function openCategory (page, category) {
-    await page.goto(category.path);
+async function openCategoryInListView (page, category) {
+    await page.goto(category.path + '?product_list_mode=list');
     await expect(page.locator('main h1')).toContainText(category.name);
 }
 
-async function reloadCategory (page) {
+async function reloadCategory (page, category) {
     await page.reload();
-    await expect(page.locator('main h1')).toContainText('Trail gear');
+    await expect(page.locator('main h1')).toContainText(category.name);
 }
 
 async function productAction (page, product, action, title) {
-    const card = '[data-container]:has(form[data-product-sku="' + product.sku + '"])';
+    const card = '#product-item-info_' + product.id;
     const button = '[data-product-id="' + product.id + '"][data-addto="' + action + '"]';
-    await page.locator(card + ' [title="' + title + '"], ' + button).first().click();
+    await page.locator(card + ' [title="' + title + '"], ' + button).click();
 }
 
 async function seeProducts (page, items, products) {
@@ -25,4 +25,4 @@ async function seeProducts (page, items, products) {
     }
 }
 
-module.exports = { openCategory, reloadCategory, productAction, seeProducts };
+module.exports = { openCategoryInListView, reloadCategory, productAction, seeProducts };
