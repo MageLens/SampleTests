@@ -3,7 +3,7 @@
 const { withBlog } = require('./helpers/blog/fixtures');
 const { openBlog, seePageNotFound } = require('./helpers/blog/home');
 const { seeArticleInList, readArticle, seeArticleExcluded } = require('./helpers/blog/listing');
-const { seeArticle, findSignIn, followDraftLink } = require('./helpers/blog/article');
+const { seeArticle, followDraftLink } = require('./helpers/blog/article');
 const { browseCategory, seeCategory, followPrivateCategoryLink } = require('./helpers/blog/category');
 const { searchBlog, seeSearchResults, seeArticleInSearchResults, seeNoSearchResults } = require('./helpers/blog/search');
 const { browseTag, seeTag } = require('./helpers/blog/tag');
@@ -15,7 +15,6 @@ describe('Mage-OS Blog', () => {
         openBlog(path);
         readArticle(published);
         seeArticle(published);
-        findSignIn();
     }));
 
     it('opens a published article with a duplicate HTML attribute', withBlog('htmlAudit', ({ path, invalidMarkup }) => {

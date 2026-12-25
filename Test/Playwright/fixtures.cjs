@@ -9,6 +9,7 @@ const http = require('node:http');
 const https = require('node:https');
 
 const { bylineSettings, hasBylineReceipt } = require('./fixtures/byline');
+const { prepareShopping } = require('./fixtures/shopping');
 const { prepareJourney } = require('./fixtures/journeys');
 const { storefrontPath } = require('./fixtures/records');
 const { storeSettings, configureSettings } = require('./fixtures/store');
@@ -194,13 +195,17 @@ async function prepare (journey) {
     }
 
     try {
-        return await prepareJourney(journey, {
+        const client = {
             base,
             send: (...args) => request(connection, ...args),
             token: adminToken,
             editor: () => prepareBlogEditor(connection, prefix),
             configure
-        });
+        };
+        if (journey === 'wishlist' || journey === 'comparison') {
+            return await prepareShopping(journey, client, { php, readValue, prefix });
+        }
+        return await prepareJourney(journey, client);
     } finally {
         if (token) {
             const digest = createHash('sha256').update(token).digest('hex');

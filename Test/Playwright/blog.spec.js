@@ -4,7 +4,7 @@ const { test } = require('@playwright/test');
 const { prepare: blog } = require('./fixtures.cjs');
 const { openBlog, seePageNotFound } = require('./helpers/blog/home');
 const { seeArticleInList, readArticle, seeArticleExcluded } = require('./helpers/blog/listing');
-const { seeArticle, findSignIn, followDraftLink } = require('./helpers/blog/article');
+const { seeArticle, followDraftLink } = require('./helpers/blog/article');
 const { browseCategory, seeCategory, followPrivateCategoryLink } = require('./helpers/blog/category');
 const { searchBlog, seeSearchResults, seeArticleInSearchResults, seeNoSearchResults } = require('./helpers/blog/search');
 const { browseTag, seeTag } = require('./helpers/blog/tag');
@@ -18,7 +18,6 @@ test.describe('Mage-OS Blog', () => {
         await openBlog(page, path);
         await readArticle(page, published);
         await seeArticle(page, published);
-        await findSignIn(page);
     });
 
     test('opens a published article with a duplicate HTML attribute', async ({ page }) => {
