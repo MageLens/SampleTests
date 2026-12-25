@@ -98,3 +98,42 @@ test.describe('Mage-OS Blog', () => {
         await seePublishedArticleInFeed(page, published, draft);
     });
 });
+
+if (process.env.SAMPLE_LUMA_READING_LIST === '1') {
+    const { expect } = require('@playwright/test');
+
+    test.describe('Luma article tools', () => {
+        test('reveals and masks the sign-in password from a published article', async ({ page }) => {
+            const { published } = await blog('article');
+            await page.goto(published.path);
+            await seeArticle(page, published);
+            await page.locator('header .authorization-link a').filter({ hasText: 'Sign In' }).click();
+            const field = page.locator('#login-form input[name="login[password]"]');
+            const toggle = page.locator('#login-form [data-role="show-password"]');
+            const sample = 'trail-map';
+            await expect(field).toBeVisible();
+            await expect(field).toHaveAttribute('type', 'password');
+            await field.fill(sample);
+            await toggle.check();
+            await expect(field).toHaveValue(sample);
+            await expect(field).toHaveAttribute('type', 'text');
+            await toggle.uncheck();
+            await expect(field).toHaveValue(sample);
+            await expect(field).toHaveAttribute('type', 'password');
+        });
+
+        test('adds a published article to the reading list and removes it', async ({ page }) => {
+            const { published } = await blog('article');
+            await page.goto(published.path);
+            await seeArticle(page, published);
+            const list = page.getByRole('region', { name: 'Reading list' });
+            const output = list.getByRole('status');
+            await expect(output).toBeVisible();
+            await expect(output).toHaveText('Your reading list is empty.');
+            await list.getByRole('button', { name: 'Save article' }).click();
+            await expect(output).toHaveText(published.title);
+            await list.getByRole('button', { name: 'Remove article' }).click();
+            await expect(output).toHaveText('Your reading list is empty.');
+        });
+    });
+}

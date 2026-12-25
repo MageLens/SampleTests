@@ -5,6 +5,7 @@ const { defineConfig } = require('cypress');
 
 module.exports = defineConfig({
     video: false,
+    expose: { lumaReadingList: process.env.SAMPLE_LUMA_READING_LIST === '1' },
     viewportWidth: 1100,
     viewportHeight: 900,
     defaultCommandTimeout: 15000,

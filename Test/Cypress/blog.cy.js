@@ -85,3 +85,34 @@ describe('Mage-OS Blog', () => {
         seePublishedArticleInFeed(published, draft);
     }));
 });
+
+if (Cypress.expose('lumaReadingList')) {
+    describe('Luma article tools', () => {
+        it('reveals and masks the sign-in password from a published article', withBlog('article', ({ published }) => {
+            cy.visit(published.path);
+            seeArticle(published);
+            cy.contains('header .authorization-link a', 'Sign In').click();
+            const field = '#login-form input[name="login[password]"]';
+            const toggle = '#login-form [data-role="show-password"]';
+            const sample = 'trail-map';
+            cy.get(field).should('be.visible').and('have.attr', 'type', 'password');
+            cy.get(field).type(sample);
+            cy.get(toggle).check();
+            cy.get(field).should('have.value', sample).and('have.attr', 'type', 'text');
+            cy.get(toggle).uncheck();
+            cy.get(field).should('have.value', sample).and('have.attr', 'type', 'password');
+        }));
+
+        it('adds a published article to the reading list and removes it', withBlog('article', ({ published }) => {
+            cy.visit(published.path);
+            seeArticle(published);
+            const list = '[aria-label="Reading list"]';
+            const output = list + ' [role="status"]';
+            cy.get(output).should('be.visible').and('have.text', 'Your reading list is empty.');
+            cy.contains(list + ' button', 'Save article').click();
+            cy.get(output).should('be.visible').and('have.text', published.title);
+            cy.contains(list + ' button', 'Remove article').click();
+            cy.get(output).should('be.visible').and('have.text', 'Your reading list is empty.');
+        }));
+    });
+}

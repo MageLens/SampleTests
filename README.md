@@ -40,6 +40,7 @@ The equivalent npm command is `npm test -- --browser "$CHROME_FOR_TESTING"`. Add
 
 | Optional setting | When to set it |
 | --- | --- |
+| `SAMPLE_LUMA_READING_LIST=1` | On Luma with the article reading list installed, also test saving and removing an article and toggling password visibility from Sign In. No customer account is needed. |
 | `MAGENTO_MAGERUN` | The PHAR is outside `bin/n98-magerun2.phar` in the Magento installation. |
 | `MAGENTO_PHP` | PHP needs a specific executable. |
 | `MAGENTO_CA_FILE` | Set a local CA certificate path, or use `-` to read it from stdin once on the first `prepare()` call. `configureStore()` leaves stdin untouched. |
