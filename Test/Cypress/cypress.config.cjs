@@ -5,7 +5,6 @@ const { defineConfig } = require('cypress');
 
 module.exports = defineConfig({
     video: false,
-    expose: { lumaReadingList: process.env.SAMPLE_LUMA_READING_LIST === '1' },
     viewportWidth: 1100,
     viewportHeight: 900,
     defaultCommandTimeout: 15000,
@@ -13,6 +12,7 @@ module.exports = defineConfig({
     e2e: {
         baseUrl: process.env.MAGENTO_BASE_URL,
         specPattern: '**/*.cy.js',
+        excludeSpecPattern: process.env.SAMPLE_LUMA_READING_LIST === '1' ? [] : ['blog/reading-list.cy.js', 'customer/sign-in.cy.js'],
         supportFile: 'cypress.support.js',
         setupNodeEvents (on) {
             on('task', { prepareBlog: prepare });
