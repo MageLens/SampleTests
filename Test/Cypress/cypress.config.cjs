@@ -12,7 +12,6 @@ module.exports = defineConfig({
     e2e: {
         baseUrl: process.env.MAGENTO_BASE_URL,
         specPattern: '**/*.cy.js',
-        excludeSpecPattern: process.env.SAMPLE_LUMA_READING_LIST === '1' ? [] : ['blog/reading-list.cy.js', 'customer/sign-in.cy.js'],
         supportFile: 'cypress.support.js',
         setupNodeEvents (on) {
             on('task', { prepareBlog: prepare });

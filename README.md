@@ -20,6 +20,8 @@ export CHROME_FOR_TESTING=/path/to/chrome
 
 For Admin journeys, set `MAGENTO_EDITOR_PASSWORD` to a test-only password accepted by the shop. These tests require password-based sign-in. They create a dedicated editor if absent and verify the account before the journey. Reuse the same password on subsequent runs. Storefront tests do not need it.
 
+The [sign-in](Test/Cypress/customer/sign-in.cy.js) and [reading list](Test/Cypress/blog/reading-list.cy.js) journeys use Luma. The reading list requires a shop where readers can save posts and reopen them from the blog. To run just the standard Blog journeys, select `blog.spec.js blog-admin.spec.js store/` in Playwright or `--spec 'blog*.cy.js,store/*.cy.js'` in Cypress.
+
 From the repository root, choose one runner.
 
 ```sh
@@ -40,7 +42,6 @@ The equivalent npm command is `npm test -- --browser "$CHROME_FOR_TESTING"`. Add
 
 | Optional setting | When to set it |
 | --- | --- |
-| `SAMPLE_LUMA_READING_LIST=1` | Include the two Luma journeys below on a shop with the reading list installed. |
 | `MAGENTO_MAGERUN` | The PHAR is outside `bin/n98-magerun2.phar` in the Magento installation. |
 | `MAGENTO_PHP` | PHP needs a specific executable. |
 | `MAGENTO_CA_FILE` | Set a local CA certificate path, or use `-` to read it from stdin once on the first `prepare()` call. `configureStore()` leaves stdin untouched. |
@@ -74,15 +75,6 @@ Use the disposable shop exclusively during this test. The fixture writes `var/sa
 Rerun the same command after an interruption. The publication test restores its own draft before signing in, even if the previous run stopped while the post was public. To recover just that draft, run the publication test again. Other journeys leave it alone.
 
 Matching records are reused. If setup reports a duplicate identifier or a conflicting record, inspect that record on the disposable shop. Move the conflicting record to another identifier or restore the expected sample content before retrying. The HTML example requires two `class` attributes on the same element. Setup fails if the storefront response no longer contains both.
-
-### Luma storefront journeys
-
-With `SAMPLE_LUMA_READING_LIST=1`, each journey can run on its own.
-
-| Journey | Cypress spec | Playwright spec |
-| --- | --- | --- |
-| A shopper reveals a mistyped password, corrects it and hides it again before submitting the form. No account is needed. | [Customer sign-in](Test/Cypress/customer/sign-in.cy.js) | [Customer sign-in](Test/Playwright/customer/sign-in.spec.js) |
-| A reader saves a post, opens it from the blog’s reading list and removes it after reading. | [Reading list](Test/Cypress/blog/reading-list.cy.js) | [Reading list](Test/Playwright/blog/reading-list.spec.js) |
 
 ## Release SampleTests
 
