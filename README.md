@@ -20,6 +20,8 @@ export CHROME_FOR_TESTING=/path/to/chrome
 
 For Admin journeys, set `MAGENTO_EDITOR_PASSWORD` to a test-only password accepted by the shop. These tests require password-based sign-in. They create a dedicated editor if absent and verify the account before the journey. Reuse the same password on subsequent runs. Storefront tests do not need it.
 
+The shopping journeys use the standard Wishlist and Compare Products features. Each prepares a category and two in-stock products. The wish list journey also prepares a dedicated customer.
+
 From the repository root, choose one runner.
 
 ```sh
